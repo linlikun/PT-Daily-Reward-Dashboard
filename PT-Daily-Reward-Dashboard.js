@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.11
-// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量
+// @version      11.0.12
+// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
 // @match        https://bitporn.eu/*
@@ -37,6 +37,7 @@
 // @match        https://malayabits.cc/*
 // @match        https://rastastugan.org/*
 // @match        https://nordicq.org/*
+// @match        https://nordicbytes.org/*
 // @match        https://podzemlje.net/*
 // @match        https://turkseed.com/*
 // @match        https://nirvana.li/*
@@ -68,11 +69,11 @@
 // @match        https://v3x.club/*
 // @match        https://shadow.vip3ra.org/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.11
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.11
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.11
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.11
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.11
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.12
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.12
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.12
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.12
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.12
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -84,7 +85,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.11
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.12
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -187,6 +188,8 @@ const SITE_OVERRIDES = {
     'v3x.club': { handler: 'v3x' },
     // shadow.vip3ra.org 的每日礼物是左下角悬浮按钮 + POST /daily-gift/claim，没有 /events
     'shadow.vip3ra.org': { handler: 'shadowgift' },
+    // nordicbytes.org 每日转盘是 Livewire 浮窗组件，F12 无独立领取 API，走 DOM 点击 Spin 按钮
+    'nordicbytes.org': { handler: 'nordicbytes' },
 };
 // 维护中站点：until 之前完全不探测（不占扫描时间、不计失败），到期自动回到常规探测
 // oldtoons.world 2026-11-24 已恢复正常（活动页可领取），移除维护暂停并恢复常规扫描
@@ -262,6 +265,8 @@ const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       SPINWHEEL_LAST_REWARD_KEY = 'pt_spinwheel_last_reward_v1',
       FILELIST_SPIN_NEXT_KEY  = 'pt_filelist_spin_next_v1',
       FILELIST_LAST_REWARD_KEY = 'pt_filelist_last_reward_v1',
+      NORDIC_SPIN_NEXT_KEY    = 'pt_nordic_spin_next_v1',
+      NORDIC_SPIN_LAST_REWARD_KEY = 'pt_nordic_spin_last_reward_v1',
       PUMPKIN_STATUS_KEY      = 'pt_yuscene_pumpkin_status_v1',
       PUMPKIN_LAST_CLAIM_KEY  = 'pt_pumpkin_last_claim_v1',
       PUMPKIN_LAST_REWARD_KEY = 'pt_pumpkin_last_reward_v1',
@@ -1438,6 +1443,147 @@ async function shadowGiftProbe() {
 // 与 v3x 一样：探针即领取，不依赖开 tab 或 /events 页面
 const claimOnShadowGift = guardLogin(shadowGiftProbe);
 
+// ---- nordicbytes.org（nordicbytes.org）每日转盘：Livewire 浮窗组件 ----
+// 站点用 Livewire 3：点「Spin the wheel」实际发 POST /livewire/update，
+// payload 里带一次性加密 snapshot，无法用 curl/API 重放，也没有独立的 /api/.../claim。
+// 因此这里走 DOM 点击：开 tab → 点角标/弹窗里的 Spin 按钮 → 等转盘结果 → 读奖励文案。
+// 选择器用多重回退，不依赖单一 class，以适配站点主题改动。
+const NORDIC_SPIN_RE = /\bspin(?:ning)?\b/i;
+const NORDIC_BTN_TEXT_RE = /spin\s*(?:the\s*)?wheel|^spin$|\broll\b/i;
+const NORDIC_DONE_RE = /no spins? (?:left|remaining|available)|no more spins|0\s*spins?\b|come back tomorrow|already spun|next spin|used (?:your|the) (?:free )?spin/i;
+const NORDIC_REWARD_RE = /(?:you (?:just )?(?:won|received|earned|got)|won|received|earned)[!！:\s]*([^\n.!]{2,60})/i;
+
+// 在 DOM 里找可点击的 Spin 按钮：优先弹窗内按钮文本，其次角标，最后任何含 spin 的可点击元素
+function findNordicSpinTargets() {
+    const buttons = [...document.querySelectorAll('button, a, [role="button"], [wire\\:click]')]
+        .filter(el => el && !el.disabled && el.offsetParent !== null);
+    const textOf = el => (el.innerText || el.textContent || '').trim();
+    const clickable = buttons.filter(el => {
+        const t = textOf(el);
+        const wc = el.getAttribute && el.getAttribute('wire:click');
+        return (t && NORDIC_BTN_TEXT_RE.test(t)) || (wc && /spin|wheel|roll/i.test(wc));
+    });
+    // 弹窗内、文本明确的按钮优先
+    const inModal = el => {
+        let p = el;
+        for (let i = 0; i < 6 && p; i++, p = p.parentElement) {
+            if (/modal|dialog|wheel|spin/i.test(p.className || '') || p.getAttribute?.('role') === 'dialog') return true;
+        }
+        return false;
+    };
+    const primary = clickable.find(el => inModal(el) && NORDIC_BTN_TEXT_RE.test(textOf(el)))
+                 || clickable.find(el => NORDIC_BTN_TEXT_RE.test(textOf(el)))
+                 || clickable[0] || null;
+    // 角标：右上角 "Spinning wheel / 1 spin"
+    const badge = buttons.find(el => NORDIC_SPIN_RE.test(textOf(el)) && /\d+\s*spin/i.test(textOf(el)))
+               || buttons.find(el => /spinning wheel/i.test(textOf(el))) || null;
+    return { primary, badge, any: clickable };
+}
+
+function nordicSpinResultText() {
+    // 转盘结果可能出现在 modal / dialog / swal 里；优先这些容器，否则退回整页可见文本
+    const parts = [...document.querySelectorAll('[role="dialog"], .modal, .swal2-popup')]
+        .map(el => (el.innerText || '').trim()).filter(Boolean);
+    return parts.join('\n') || (document.body && document.body.innerText) || '';
+}
+
+// 探针阶段用 fetch 拿首页 HTML：转盘是浮窗组件、由 JS 注入，HTML 里未必有线索。
+// 因此只把「明确未登录」判成 auth，其余一律返回 null 交给开 tab 的 DOM 流程，避免误判 inactive。
+async function nordicBytesProbe() {
+    // 本地 24h 冷却：今日已领就不再开 tab，避免重复点击转盘
+    const next = GM_getValue(NORDIC_SPIN_NEXT_KEY, 0);
+    if (next > Date.now()) {
+        return { status: 'already', message: `每日转盘：${cooldownText(GM_getValue(NORDIC_SPIN_LAST_REWARD_KEY, '未知') || '已领取', next)}` };
+    }
+    try {
+        const res = await robustFetch('https://nordicbytes.org/', { timeout: 8000, fastRetry: true });
+        if (loginRedirected(res)) return authResult('会话已过期，需要重新登录');
+        if (res.status === 401 || res.status === 403) return authResult('会话已过期，需要重新登录');
+        if (!res.ok) return { status: 'failed', message: `GET / → HTTP ${res.status}` };
+        const html = await res.text();
+        if (looksLikeLoginHtml(html)) return authResult('会话已过期，需要重新登录');
+        // 转盘是浮窗、需开 tab 点 DOM。返回 available 让它只进阶段 2b 领取一次，
+        // 避免走 needTab→detect 阶段重复触发点击。
+        return { status: 'available', message: '每日转盘待领取（需开 tab）' };
+    } catch (e) {
+        // 探测失败也尝试开 tab 领取一次，避免漏领
+        return { status: 'available', message: '每日转盘待领取（探测异常，尝试开 tab）' };
+    }
+}
+
+const nordicElText = el => ((el && (el.innerText || el.textContent)) || '').trim();
+// 从结果文本里提取奖励：先用 "won/received X" 句式，再退回奖品名/数字
+function nordicRewardFromText(text) {
+    const m = (text || '').match(NORDIC_REWARD_RE);
+    if (m && m[1]) return m[1].trim();
+    // 兜底：奖品形如 "10 GiB Upload credit" / "5,000 Bonus points" / "50 Gold coins"
+    const p = (text || '').match(/\b(\d[\d,.]*\s*(?:GiB|Bonus points?|Freeleech tokens?|Invitations?|Gold coins?|Vouching tokens?|h\b|upload credit)[^\n,.!]{0,24})/i);
+    return p ? p[1].trim() : '';
+}
+
+// 开 tab 后执行：点击 Spin 按钮并等待结果（buildClaimUrl 已把它开在首页）
+const claimOnNordicBytes = guardLogin(async () => {
+    // 等 Livewire 组件挂载
+    await waitFor(() => document.querySelectorAll('[wire\\:snapshot]').length > 0 || findNordicSpinTargets().any.length, 8000);
+
+    const spinTextBtn = () => {
+        const { any } = findNordicSpinTargets();
+        return any.find(el => NORDIC_BTN_TEXT_RE.test(nordicElText(el))) || null;
+    };
+    let btn = spinTextBtn();
+    if (!btn) {
+        // 弹窗可能还没开：先点右上角角标 "Spinning wheel / 1 spin"
+        const { badge } = findNordicSpinTargets();
+        if (badge) {
+            try { badge.click(); } catch (e) {}
+            await sleep(600);
+            btn = spinTextBtn();
+        }
+    }
+    if (!btn) {
+        log(`[Nordic] 未定位到 Spin 按钮；wire:click 候选=${findNordicSpinTargets().any.map(nordicElText).join(' | ').slice(0, 200)}`);
+        return { status: 'skip', message: '未找到 Spin 按钮（Livewire 组件未就绪或结构已变化）' };
+    }
+
+    const beforeText = nordicSpinResultText();
+    if (NORDIC_DONE_RE.test(beforeText)) {
+        GM_setValue(NORDIC_SPIN_NEXT_KEY, Date.now() + 24 * HOUR);
+        return { status: 'already', message: '今日转盘已用完' };
+    }
+
+    try { btn.click(); }
+    catch (e) { return { status: 'failed', message: `点击 Spin 失败：${e.message || e}` }; }
+
+    // 等待结果：奖励文案出现 / spin 计数归零 / 页面文本变化
+    let got = await waitFor(() => {
+        const t = nordicSpinResultText();
+        if (!t || t === beforeText) return null;
+        if (NORDIC_REWARD_RE.test(t) || NORDIC_DONE_RE.test(t)) return t;
+        return null;
+    }, 12000, 300);
+    // 若第一次点的其实是角标（弹窗刚展开），结果可能未出现——再找一次 Spin 按钮点一次
+    if (!got) {
+        const again = spinTextBtn();
+        if (again && again !== btn) {
+            try { again.click(); } catch (e) {}
+            got = await waitFor(() => {
+                const t = nordicSpinResultText();
+                if (!t || t === beforeText) return null;
+                return (NORDIC_REWARD_RE.test(t) || NORDIC_DONE_RE.test(t)) ? t : null;
+            }, 15000, 300);
+        }
+    }
+    const text = got || nordicSpinResultText();
+    GM_setValue(NORDIC_SPIN_NEXT_KEY, Date.now() + 24 * HOUR);
+    if (!text || text === beforeText) {
+        log(`[Nordic] 已点击 Spin 但未捕获结果文本（前=${beforeText.slice(0, 80)} 后=${text.slice(0, 80)}）`);
+        return { status: 'claimed', message: '已点击 Spin（未捕获结果文案，请手动确认）' };
+    }
+    const reward = nordicRewardFromText(text);
+    if (reward) GM_setValue(NORDIC_SPIN_LAST_REWARD_KEY, reward);
+    return { status: 'claimed', message: `每日转盘：${reward || '已领取'}` };
+});
+
 /** filelist 冷却文本 → 下次可转时间戳（探针与领取共用） */
 function filelistCooldownTs(text) {
     const m = text.match(/Please check back again in\s*(?:(\d+)h\s*)?(?:(\d+)m\s*)?(?:(\d+)s)?/i);
@@ -1536,6 +1682,7 @@ async function seedcoreProbe() {
 const SITE_PROBES = {
     'v3x.club': v3xProbe,
     'shadow.vip3ra.org': shadowGiftProbe,
+    'nordicbytes.org': nordicBytesProbe,
     'dirtybytes.net': DIRTYBYTES_STATUS,
     'filelist.io': filelistProbe,
     'myfunzone.org': async () => (await probeEventsPage('myfunzone.org', 'https://myfunzone.org')) || myfunzoneWheelProbe(),
@@ -2557,6 +2704,7 @@ const claimOnPolishTorrentWheel = guardLogin(async () => {
 const SITE_HANDLERS = {
     v3x: claimOnV3x,
     shadowgift: claimOnShadowGift,
+    nordicbytes: claimOnNordicBytes,
     czteam: claimOnCzTeam,
     seedcore: claimOnSeedCore,
     retrotoon: claimOnRetroToon,

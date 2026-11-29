@@ -30,6 +30,7 @@
   "myfunzone.org":           { "handler": "myfunzone", "rewardPath": "/wheel" },
   "filelist.io":             { "handler": "filelist", "rewardPath": "/spin.php" },
   "nordicq.org":             { "handler": "unit3d", "rewardPath": "/events" },
+  "nordicbytes.org":         { "handler": "nordicbytes" },
   "onlyencodes.cc":          { "handler": "unit3d" },
   "itatorrents.xyz":         { "handler": "unit3d" },
   "immortuos.life":          { "handler": "unit3d" },
