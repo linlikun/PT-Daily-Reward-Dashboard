@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.12-blue)
+![version](https://img.shields.io/badge/version-11.0.13-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -222,6 +222,11 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.13
+- `nordicbytes.org` 转盘领取升级：根据抓到的 `POST /livewire/update` 请求确认该站只有 Livewire 单一入口（需 CSRF `_token`、`wire:snapshot` + checksum、`x-livewire`、登录 Cookie，固定 curl 无法重放；抓到的包是 `footer-statistics` 轮询而非转盘组件）
+- 领取改为优先从页面 `wire:click` 解析转盘方法名，调用 Livewire 自己的 `$wire.<method>()`，不再依赖 Spin 按钮可见或弹窗已展开；调用失败才回退原来的角标/DOM 点击流程
+- 若方法返回值或页面结果文案中出现奖励文本则直接提取，保留 24h 本地冷却；CDN 资源版本号同步为 `?v=11.0.13`
 
 ### 11.0.12
 - 新增 `nordicbytes.org` 每日转盘：该站转盘是 **Livewire 浮窗组件**，点「Spin the wheel」实际发 `POST /livewire/update`（带一次性加密 snapshot，F12 找不到独立领取 API、也无法用 curl 重放），因此采用「开 tab → DOM 点击 Spin 按钮 → 等转盘结果」的方式领取
