@@ -2,11 +2,11 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.13-blue)
+![version](https://img.shields.io/badge/version-11.0.14-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
-支持 **59 个站点**，覆盖 Unit3D 系活动页、以及十余个有独立玩法的站点（转盘、签到、南瓜、抽奖）。所有领取都在后台静默完成，不抢焦点、不打断你正在做的事。
+支持 **60 个站点**，覆盖 Unit3D 系活动页、以及十余个有独立玩法的站点（转盘、签到、南瓜、抽奖）。所有领取都在后台静默完成，不抢焦点、不打断你正在做的事。
 
 ---
 
@@ -90,7 +90,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 
 ## 支持的站点
 
-按处理器分为 15 类，共 59 个站点：
+按处理器分为 15 类，共 60 个站点：
 
 | 处理器 | 站点数 | 说明 |
 |---|---|---|
@@ -98,7 +98,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 | `infinityhd` | 1 | InfinityHD 定制活动页 |
 | `v3x` | 1 | V3X：签到 + 转盘直接调用 `api.v3x.club` |
 | `shadowgift` | 1 | ShadoW：每日礼物 API（从 message 中提取奖励数量） |
-| `nordicbytes` | 1 | NordicBytes：Livewire 每日转盘（DOM 点击 Spin 按钮） |
+| `unit3dspin` | 2 | NordicBytes / Peergarden：Livewire 每日转盘（$wire 直调，DOM 点击兜底） |
 | `digitalcore` | 1 | DigitalCore 积分签到 |
 | `dirtybytes` | 1 | DirtyBytes 每日连续签到 |
 | `czteam` | 1 | CZTeam 每日礼物 |
@@ -116,8 +116,8 @@ Tampermonkey 菜单里还有几个排查用的开关：
 **Unit3D 系（45）**
 3dvault.org · bitporn.eu · capybarabr.com · clearjav.com · darkpeers.org · dreadvault.org · eiga.moi · emu-warez.com · f1carreras.xyz · gemini-tracker.org · generation-free.org · hd-united.vn · hellenic-hd.cc · homiehelpdesk.net · immortuos.life · itatorrents.xyz · jme-reunit3d.de · lat-team.com · luminarr.me · malayabits.cc · midnightscene.cc · nirvana.li · nordicq.org · oldtoons.world · onlyencodes.cc · podzemlje.net · portugas.org · rastastugan.org · reelflix.cc · retro-movies.club · samaritano.cc · seedpool.org · sextorrent.myds.me · shareisland.org · skipthecommercials.xyz · torrent.desi · torrenteros.org · torrentland.li · tracker.milnueve.cc · tracker.teamflix.cc · tracker.vietmediaf.store · turkseed.com · upload.cx · upscalevault.com · znth.cx
 
-**独立玩法（14）**
-0dayfiles.net · czteam.me · digitalcore.club · dirtybytes.net · filelist.io · infinityhd.net · myfunzone.org · nordicbytes.org · polishtorrent.top · retrotoon.world · seedcore.net · shadow.vip3ra.org · v3x.club · yu-scene.net
+**独立玩法（15）**
+0dayfiles.net · czteam.me · digitalcore.club · dirtybytes.net · filelist.io · infinityhd.net · myfunzone.org · nordicbytes.org · peergarden.org · polishtorrent.top · retrotoon.world · seedcore.net · shadow.vip3ra.org · v3x.club · yu-scene.net
 
 </details>
 
@@ -222,6 +222,11 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.14
+- 新增 `peergarden.org` 每日转盘：界面与 NordicBytes 相同的 UNIT3D Livewire 浮窗（「Spinning wheel / 1 spin」角标 + 「Spin the wheel」按钮 + Daily visit），复用同一套 `unit3dspin` handler
+- NordicBytes 与 Peergarden 共用 `$wire` 直调 + DOM 点击兜底；冷却改为按站点独立键（`pt_unit3d_spin_next_v1_<host>`），旧 NordicBytes 冷却键自动迁移，避免两站互相占用每日次数
+- 站点数增至 60，已加入 `@match`、活跃站点表与探针表；CDN 资源版本号同步为 `?v=11.0.14`
 
 ### 11.0.13
 - `nordicbytes.org` 转盘领取升级：根据抓到的 `POST /livewire/update` 请求确认该站只有 Livewire 单一入口（需 CSRF `_token`、`wire:snapshot` + checksum、`x-livewire`、登录 Cookie，固定 curl 无法重放；抓到的包是 `footer-statistics` 轮询而非转盘组件）
