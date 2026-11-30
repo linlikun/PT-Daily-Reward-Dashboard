@@ -23,7 +23,7 @@
   "dirtybytes.net":          { "handler": "dirtybytes" },
   "czteam.me":               { "handler": "czteam", "rewardPath": "/events.php" },
   "seedcore.net":            { "handler": "seedcore", "rewardPath": "/events" },
-  "retrotoon.world":         { "handler": "retrotoon", "rewardPath": "/attendance.php", "activitySelector": ".rt-banner--warning a[href*=\"attendance.php\"]" },
+  "retrotoon.world":         { "handler": "unit3dspin" },
   "0dayfiles.net":           { "handler": "spinwheel", "rewardPath": "/spin-wheel" },
   "yu-scene.net":            { "handler": "yuscene_spinwheel", "rewardPath": "/prize-wheel" },
   "polishtorrent.top":       { "handler": "polishtorrent", "rewardPath": "/spin" },
