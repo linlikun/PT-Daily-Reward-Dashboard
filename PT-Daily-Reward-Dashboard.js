@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.15
-// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；修复 retrotoon.world 误报今日已领取（旧签到 handler 改为同款转盘 handler），转盘文案识别加入中文（转动转盘/幸运转盘 1次/积分等）
+// @version      11.0.16
+// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 retrotoon.world /attendance.php 签到按钮定位与误报今日已领取
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
 // @match        https://bitporn.eu/*
@@ -70,11 +70,11 @@
 // @match        https://v3x.club/*
 // @match        https://shadow.vip3ra.org/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.15
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.15
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.15
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.15
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.15
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.16
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.16
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.16
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.16
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.16
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -86,7 +86,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.15
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.16
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -189,12 +189,10 @@ const SITE_OVERRIDES = {
     'v3x.club': { handler: 'v3x' },
     // shadow.vip3ra.org 的每日礼物是左下角悬浮按钮 + POST /daily-gift/claim，没有 /events
     'shadow.vip3ra.org': { handler: 'shadowgift' },
-    // nordicbytes.org / peergarden.org / retrotoon.world 的每日转盘是同一套 UNIT3D Livewire 浮窗组件，
+    // nordicbytes.org / peergarden.org 的每日转盘是同一套 UNIT3D Livewire 浮窗组件，
     // 没有独立领取 API，统一用 unit3dspin handler（$wire 直调 + DOM 点击兜底）
-    // retrotoon 旧版是 /attendance.php 签到，现已换成转盘：必须清空旧 rewardPath，否则会开到签到页误报
     'nordicbytes.org': { handler: 'unit3dspin' },
     'peergarden.org': { handler: 'unit3dspin' },
-    'retrotoon.world': { handler: 'unit3dspin', rewardPath: null, activitySelector: null },
 };
 // 维护中站点：until 之前完全不探测（不占扫描时间、不计失败），到期自动回到常规探测
 // oldtoons.world 2026-11-24 已恢复正常（活动页可领取），移除维护暂停并恢复常规扫描
@@ -891,6 +889,26 @@ function extractRetroToonReward() {
     return tags.length ? clean(tags[tags.length - 1].textContent) : '';
 }
 
+// RetroToon 只有 /attendance.php 签到，没有转盘。旧逻辑固定等 300ms 且只认 name=claim，
+// 页面稍慢或按钮结构一变就会误报「今日已领取」。这里放宽定位，并且只有页面明确显示
+// 今日已签到时才报 already，否则报 failed + 诊断信息，避免静默误报。
+function findRetroToonClaimButton() {
+    const direct = document.querySelector('input[name="claim"][type="submit"], button[name="claim"]');
+    if (direct && !direct.disabled) return direct;
+    const cands = [...document.querySelectorAll('button, input[type="submit"], a, [wire\\:click]')]
+        .filter(el => el && !el.disabled && el.offsetParent !== null);
+    const ok = /签到|领取|每日奖励|每日签到|claim|attend|check\s*in/i;
+    return cands.find(el => ok.test((el.innerText || el.value || el.textContent || ''))) || null;
+}
+function retroToonLooksClaimed() {
+    const dayNum = String(Number(getSiteToday('retrotoon.world').split('-')[2]));
+    for (const cell of document.querySelectorAll('.att-cal-cell--claimed, .att-cal-cell--today')) {
+        const b = cell.querySelector('b');
+        if (b && b.textContent.trim() === dayNum && cell.classList.contains('att-cal-cell--claimed')) return true;
+    }
+    return /已签到|已领取|今日已签|claimed\s*today|already\s*claimed/i.test(document.body.innerText || '');
+}
+
 const parseCzBalance = t => parseFloat(String(t || '').replace(/,/g, '')) || 0;
 function getCzCurrentBalance() {
     const g = document.querySelector('.gift-hero .balance b');
@@ -1449,7 +1467,7 @@ async function shadowGiftProbe() {
 // 与 v3x 一样：探针即领取，不依赖开 tab 或 /events 页面
 const claimOnShadowGift = guardLogin(shadowGiftProbe);
 
-// ---- UNIT3D 每日转盘（nordicbytes.org / peergarden.org / retrotoon.world）：Livewire 浮窗组件 ----
+// ---- UNIT3D 每日转盘（nordicbytes.org / peergarden.org）：Livewire 浮窗组件 ----
 // 两站界面与抓包完全一致：Livewire 3 所有交互都走 POST /livewire/update，
 // 必须带 _token(CSRF)、wire:snapshot + checksum、x-livewire、x-socket-id 和登录 Cookie，
 // 所以不存在可以固定重放的 /api/.../claim。抓到的是 footer-statistics 的 30s 轮询
@@ -1480,7 +1498,7 @@ function unit3dSpinDone(host, reward) {
     }
 }
 
-// retrotoon.world 是同一套转盘的中文界面：按钮「转动转盘」、角标「幸运转盘 1次」
+// Peergarden / NordicBytes 切到中文 UI 后：按钮「转动转盘」、角标「幸运转盘 1次」
 const NORDIC_SPIN_RE = /(?:转盘|抽奖)|\bspin(?:ning)?\b/i;
 const NORDIC_BTN_TEXT_RE = /转动|抽奖|幸运转盘|spin\s*(?:the\s*)?wheel|^spin$|\broll\b/i;
 const NORDIC_DONE_RE = /(?:no spins? (?:left|remaining|available)|no more spins|0\s*spins?\b|come back tomorrow|already spun|next spin|used (?:your|the) (?:free )?spin)|(?:没有|无)(?:剩余)?(?:转盘|抽奖)(?:机会|次数)?|(?:转盘|抽奖).{0,8}(?:已用完|已领完|已结束|无机会)|剩余\s*0\s*次/i;
@@ -1586,7 +1604,6 @@ async function unit3dSpinProbe(url, host) {
 }
 const nordicBytesProbe = () => unit3dSpinProbe('https://nordicbytes.org/', 'nordicbytes.org');
 const peerGardenProbe  = () => unit3dSpinProbe('https://peergarden.org/', 'peergarden.org');
-const retroToonSpinProbe = () => unit3dSpinProbe('https://retrotoon.world/', 'retrotoon.world');
 
 const nordicElText = el => ((el && (el.innerText || el.textContent)) || '').trim();
 // 从结果文本里提取奖励：先用 "won/received X" 句式，再退回奖品名/数字
@@ -1782,7 +1799,6 @@ const SITE_PROBES = {
     'shadow.vip3ra.org': shadowGiftProbe,
     'nordicbytes.org': nordicBytesProbe,
     'peergarden.org': peerGardenProbe,
-    'retrotoon.world': retroToonSpinProbe,
     'dirtybytes.net': DIRTYBYTES_STATUS,
     'filelist.io': filelistProbe,
     'myfunzone.org': async () => (await probeEventsPage('myfunzone.org', 'https://myfunzone.org')) || myfunzoneWheelProbe(),
@@ -2365,14 +2381,24 @@ const claimOnSeedCore = guardLogin(async () => {
 });
 
 const claimOnRetroToon = guardLogin(async () => {
-    const nav = ensurePath('attendance.php', '/attendance.php', { hash: '' });
+    // 保留 #pt-claim 标记：若发生跳转，新页面仍能识别为脚本打开的领取 tab
+    const nav = ensurePath('attendance.php', '/attendance.php', { hash: CLAIM_HASH });
     if (nav) return nav;
-    await sleep(300);
     if (/[?&]claimed=1/.test(location.search)) {
         return { status: 'claimed', message: extractRetroToonReward() || '已成功领取每日奖励' };
     }
-    const claimBtn = document.querySelector('input[name="claim"][type="submit"], button[name="claim"]');
-    if (!claimBtn) return { status: 'already', message: extractRetroToonReward() || '今日已领取' };
+    // 等待按钮渲染，最多 5 秒；页面明确已签到才提前结束
+    await waitFor(() => !!findRetroToonClaimButton() || retroToonLooksClaimed(), 5000, 200);
+    const claimBtn = findRetroToonClaimButton();
+    if (!claimBtn) {
+        const cands = [...document.querySelectorAll('button, input[type="submit"], a, [wire\\:click]')]
+            .filter(el => el && el.offsetParent !== null)
+            .map(el => (el.innerText || el.value || el.textContent || '').trim()).filter(Boolean).slice(0, 12);
+        log(`[RetroToon] 未找到签到按钮；候选=${cands.join(' | ')}；正文=${(document.body.innerText || '').slice(0, 200)}`);
+        return retroToonLooksClaimed()
+            ? { status: 'already', message: extractRetroToonReward() || '今日已领取' }
+            : { status: 'failed', message: '未找到签到按钮，且页面未显示已签到（需检查页面结构）' };
+    }
     try { claimBtn.click(); return { status: 'navigating' }; }
     catch (e) { return { status: 'failed', message: `点击失败：${e.message || e}` }; }
 });

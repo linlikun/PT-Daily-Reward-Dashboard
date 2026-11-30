@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.15-blue)
+![version](https://img.shields.io/badge/version-11.0.16-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -90,7 +90,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 
 ## 支持的站点
 
-按处理器分为 14 类，共 60 个站点：
+按处理器分为 15 类，共 60 个站点：
 
 | 处理器 | 站点数 | 说明 |
 |---|---|---|
@@ -98,11 +98,12 @@ Tampermonkey 菜单里还有几个排查用的开关：
 | `infinityhd` | 1 | InfinityHD 定制活动页 |
 | `v3x` | 1 | V3X：签到 + 转盘直接调用 `api.v3x.club` |
 | `shadowgift` | 1 | ShadoW：每日礼物 API（从 message 中提取奖励数量） |
-| `unit3dspin` | 3 | NordicBytes / Peergarden / RetroToon：Livewire 每日转盘（$wire 直调，DOM 点击兜底） |
+| `unit3dspin` | 2 | NordicBytes / Peergarden：Livewire 每日转盘（$wire 直调，DOM 点击兜底） |
 | `digitalcore` | 1 | DigitalCore 积分签到 |
 | `dirtybytes` | 1 | DirtyBytes 每日连续签到 |
 | `czteam` | 1 | CZTeam 每日礼物 |
 | `seedcore` | 1 | SeedCore 气泡/日期玩法 |
+| `retrotoon` | 1 | RetroToon 每日签到（`/attendance.php`） |
 | `spinwheel` | 1 | 0DayFiles：签到 + 转盘双任务 |
 | `yuscene_spinwheel` | 1 | YUSCENE：转盘 + 万圣节南瓜双任务 |
 | `polishtorrent` | 1 | PolishTorrent 转盘 |
@@ -222,11 +223,15 @@ const SITE_PAUSED = {
 
 ## 更新日志
 
+### 11.0.16
+- 撤销 11.0.15 中把 `retrotoon.world` 误判为 UNIT3D 转盘的改动：该站只有 `/attendance.php` 签到，恢复原 `retrotoon` handler 与 `rewardPath`
+- 修复 RetroToon 误报「今日已领取」：不再固定等 300ms、不再只认 `name=claim`；按钮定位放宽到「签到 / 领取 / 每日奖励 / claim / attend / check in」，最多等 5 秒；只有页面明确显示今日已签到才报 `already`，否则报 `failed` 并输出 `[RetroToon]` 诊断日志
+- 跳转 `/attendance.php` 时保留 `#pt-claim` 标记，避免跳转后脚本认不出这是领取 tab
+- Peergarden / NordicBytes 的中文转盘识别（11.0.15 加入）保留；两站冷却继续隔离；CDN 资源版本号同步为 `?v=11.0.16`
+
 ### 11.0.15
-- 修复 `retrotoon.world` 误报「今日已领取」：该站已从 `/attendance.php` 签到改为与 NordicBytes / Peergarden 相同的 UNIT3D Livewire 幸运转盘（截图仍有 1 次机会），旧 handler 打开签到页找不到按钮就误判已领
-- RetroToon 改用 `unit3dspin` handler，并在 `SITE_OVERRIDES` 里清空旧 `rewardPath` / `activitySelector`，确保 CDN 缓存的旧配置也不会再跳到签到页
-- 转盘选择器与文案识别加入中文：角标「幸运转盘 1次」、按钮「转动转盘」、完成态「剩余 0 次 / 没有转盘机会」、奖励「你获得 / 恭喜获得 / 奖励：」，奖励单位支持「积分 / 金币 / 上传额度 / 免费令牌 / 邀请名额 / 担保令牌 / 个人免费」
-- 三站冷却仍按站点隔离；CDN 资源版本号同步为 `?v=11.0.15`
+- 为 Peergarden / NordicBytes 中文 UI 加入转盘文案识别：角标「幸运转盘 1次」、按钮「转动转盘」、完成态「剩余 0 次 / 没有转盘机会」、奖励「你获得 / 恭喜获得 / 奖励：」，奖励单位支持「积分 / 金币 / 上传额度 / 免费令牌 / 邀请名额 / 担保令牌 / 个人免费」
+- 注：本版对 `retrotoon.world` 的 handler 判断有误（误当作转盘站），已在 11.0.16 撤销
 
 ### 11.0.14
 - 新增 `peergarden.org` 每日转盘：界面与 NordicBytes 相同的 UNIT3D Livewire 浮窗（「Spinning wheel / 1 spin」角标 + 「Spin the wheel」按钮 + Daily visit），复用同一套 `unit3dspin` handler
