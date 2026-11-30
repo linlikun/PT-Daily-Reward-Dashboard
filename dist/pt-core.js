@@ -199,13 +199,18 @@ function gmFetch(url, { timeout = 10000, method = 'GET', data = null, headers = 
 }
 
 /* ---- 页面性质判定（全脚本唯一入口） ---- */
+// 多语言登录页特征：英文 / 土耳其语 / 德语（jme-reunit3d.de 用 Einloggen）。
+// 只看英文 login/sign in 会把本地语言登录页漏判，最终被误报成 404 inactive 或探测超时。
+const LOGIN_TITLE_RE = /<title>[^<]*(login|sign\s*in|einloggen|anmelden|hesap\s*giri[şs]|giri[şs]\s*yap|connexion|iniciar\s*sesi[oó]n|inloggen|accedi|zaloguj)/i;
+const LOGIN_NATIVE_RE = /Einloggen|Anmelden|Nutzername|Benutzername|Kennwort|Hesap Giri[şs]|Giri[şs] Yap|Kullan[ıi]c[ıi] Ad[ıi]|re[şs]ifre|Mot de passe|Connexion|Iniciar sesi[oó]n|Inloggen/i;
 const looksLikeLoginPage = html => {
     if (!html) return false;
     if (/<form[^>]+action=["'][^"']*\/login/i.test(html)) return true;
     if (/name=["']password["']/i.test(html) && /name=["']username["']/i.test(html)) return true;
-    // 土耳其语站点（如 turkseed.com）的登录页标题是 "Hesap Giriş"，英文标题正则匹配不到
-    if (/Hesap Giri[şs]|Giri[şs] Yap|Kullan[ıi]c[ıi] Ad[ıi]|re[şs]ifre/i.test(html)) return true;
-    return /<title>[^<]*\b(login|sign in)\b/i.test(html);
+    if (LOGIN_TITLE_RE.test(html)) return true;
+    // 本地语言登录表单：登录词 + 密码输入框同时出现才算，避免正文里"Passwort ändern"之类误判
+    if (LOGIN_NATIVE_RE.test(html) && /name=["'](password|passwort|passwd|pwd)/i.test(html)) return true;
+    return false;
 };
 const looksLikeLoginResponse = res => !!(res && ((res.redirected && /\/(login|auth|signin)/i.test(res.url)) || res.status === 401 || res.status === 403));
 const looksLikeCloudflareChallenge = html => !!html && /cf-browser-verification|cf_chl_|Just a moment/i.test(html);
@@ -230,9 +235,11 @@ const isOnLoginPageNow = () => /\/(login|auth|signin)/i.test(location.pathname)
 /** 把一段 HTML 归类成状态对象；正常页面返回 null */
 function classifyHtml(html) {
     if (!html) return null;
+    // 登录页必须先于 404：未登录时很多 UNIT3D 站把 /events 也返回登录页或 404，
+    // 若先看 404 就会把"需登录"误报成 inactive（如 jme-reunit3d.de 的德语登录页）。
+    if (looksLikeLoginPage(html)) return { status: 'auth', message: '会话已过期 (登录页)' };
     if (looksLike404(html)) return { status: 'inactive', message: '该站无活动页面 (404)' };
     if (isMaintenancePage(html)) return { status: 'maintenance', message: '站点维护中' };
-    if (looksLikeLoginPage(html)) return { status: 'auth', message: '会话已过期 (登录页)' };
     if (looksLikeCloudflareChallenge(html)) return { status: 'maintenance', message: '被 Cloudflare 拦截' };
     return null;
 }

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.18
-// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新
+// @version      11.0.19
+// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
 // @match        https://bitporn.eu/*
@@ -70,11 +70,11 @@
 // @match        https://v3x.club/*
 // @match        https://shadow.vip3ra.org/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.18
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.18
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.18
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.18
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.18
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.19
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.19
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.19
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.19
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.19
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -86,7 +86,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.18
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.19
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -1149,14 +1149,16 @@ async function loadEventPage(fetcher, url, host, opts) {
     catch (e) { return { netError: e }; }
     if (loginRedirected(res)) return { status: authResult('会话已过期，需要重新登录') };
     if (res.status === 429) return { status: { status: 'failed', message: '请求被限速 (429)', rateLimited: true } };
+    // 先读 body 判登录页，再按状态码判 404/5xx：未登录站可能把详情页返回 404 且 body 是登录页
+    let html = '';
+    try { html = await res.text(); } catch (e) {}
+    if (looksLikeLoginHtml(html)) return { status: authResult('会话已过期，需要重新登录') };
     if (res.status === 404) return { status: { status: 'inactive', message: '详情页不存在 (404)' } };
     if (res.status >= 500) return { status: { status: 'maintenance', message: `服务器错误 (HTTP ${res.status})` } };
     if (!res.ok) return { httpError: true, httpStatus: res.status };
     if (res.redirected && ADMIN_PATH_RE.test(new URL(res.url || res.finalUrl).pathname)) {
         return { status: { status: 'skip', message: '详情页被重定向到后台' } };
     }
-    const html = await res.text();
-    if (looksLikeLoginHtml(html)) return { status: authResult('会话已过期，需要重新登录') };
     const bad = classifyHtml(html);
     if (bad) return { status: bad };
     if (html.includes('scratch-card-component') || html.includes('scratch-card-root')) {
@@ -1314,11 +1316,14 @@ function probeErrorToStatus(e) {
 /** 统一校验响应：重定向登录 / 4xx-5xx / 维护页 → {status}；正常 → {html} */
 async function readPage(res, path) {
     if (loginRedirected(res)) return { status: authResult('会话已过期，需要重新登录') };
+    // 先读 body 再判 HTTP 状态：未登录时很多站（含 jme-reunit3d.de）把 /events 也返回
+    // 404，但 body 其实是登录页。若先按 404 判 inactive，就永远看不到登录页。
+    let html = '';
+    try { html = await res.text(); } catch (e) {}
+    if (looksLikeLoginHtml(html)) return { status: authResult('会话已过期，需要重新登录') };
     const httpBad = httpStatusToResult(res, { auth: true });
     if (httpBad) return { status: httpBad };
     if (!res.ok) return { status: { status: 'failed', message: `GET ${path} → HTTP ${res.status}` } };
-    const html = await res.text();
-    if (looksLikeLoginHtml(html)) return { status: authResult('会话已过期，需要重新登录') };
     const bad = classifyHtml(html);
     if (bad) return { status: bad };
     return { html };
@@ -1918,6 +1923,41 @@ async function probeRemoteSiteWithBudget(host, budgetMs = PROBE_SITE_BUDGET) {
     finally { clearTimeout(timer); }
 }
 
+// 通用兜底：探测结果是 inactive(404) / timeout 时，再做一次轻量首页登录态复核。
+// 未登录站常把活动页返回 404 或干脆不响应，单看状态码会被误判成"无活动"或"超时"。
+// 首页通常能拿到登录页 HTML（含本地语言登录词），命中即改判 auth。
+const AUTH_RECHECK_TTL = 10 * MIN;
+async function recheckAuthOnFailure(host, result) {
+    if (!result) return result;
+    // timeout 一律复核；inactive 只复核"页面没拿到"的一类（404/详情页不存在），
+    // 而"活动列表为空/已全部过期/无活动链接"说明页面已正常加载、处于登录态，不必再查。
+    const suspiciousInactive = result.status === 'inactive'
+        && /404|详情页不存在|未找到今日格子/.test(result.message || '');
+    if (result.status !== 'timeout' && !suspiciousInactive) return result;
+    // 已知长期无活动的站点不必复核，避免每次扫描都多一次请求
+    if (KNOWN_INACTIVE[host] && !getPromoted().includes(host)) return result;
+    const cached = gmGet(`pt_auth_recheck_${host}`, 0, null);
+    if (cached && Date.now() - (cached.ts || 0) < AUTH_RECHECK_TTL) {
+        return cached.auth ? authResult() : result;
+    }
+    let auth = false;
+    try {
+        const slow = host === 'jme-reunit3d.de';
+        const res = await robustFetch(`https://${host}/`, { timeout: slow ? 10000 : 5000, fastRetry: true }, 0, 1);
+        if (loginRedirected(res) || res.status === 401 || res.status === 403) auth = true;
+        if (!auth) {
+            const html = await res.text();
+            if (looksLikeLoginHtml(html)) auth = true;
+        }
+    } catch (e) {}
+    gmSet(`pt_auth_recheck_${host}`, { auth, ts: Date.now() });
+    if (auth) {
+        log(`[AuthRecheck] ${host} ${result.status} → 需登录`);
+        return authResult();
+    }
+    return result;
+}
+
 function updateScanProgress(done, total, host) {
     const bar = document.getElementById('pt-progress');
     if (bar) bar.style.width = `${Math.round(done / total * 100)}%`;
@@ -1946,7 +1986,9 @@ async function probeAllSitesParallel(hosts, concurrency = 6) {
                     Date.now() - st.ts < TTL_RECHECK) {
                     results[host] = st;
                 } else {
-                    const r = (await probeRemoteSiteWithBudget(host)) || { status: 'timeout', message: '探测无结果' };
+                    let r = (await probeRemoteSiteWithBudget(host)) || { status: 'timeout', message: '探测无结果' };
+                    // inactive(404)/timeout 未必是真无活动：可能是未登录。做一次首页登录态复核。
+                    if (!r.needsTab) r = await recheckAuthOnFailure(host, r);
                     if (!r.needsTab) setSiteStatus(host, r);
                     results[host] = r;
                 }
@@ -1992,11 +2034,13 @@ async function _autoDetectRewardPathInner() {
     try { res = await robustFetch(`${base}/events`, { credentials: 'include' }, 10000, 2); }
     catch (e) { return null; }
     if (loginRedirected(res)) return { needLogin: true };
+    // 先读 body 判登录页，再判 404：未登录站的 /events 可能返回 404 且 body 是登录页
+    let html = '';
+    try { html = await res.text(); } catch (e) {}
+    if (looksLikeLoginHtml(html)) return { needLogin: true };
     const httpBad = httpStatusToResult(res);
     if (httpBad) return httpBad;
     if (!res.ok) return null;
-    const html = await res.text();
-    if (looksLikeLoginHtml(html)) return { needLogin: true };
     const bad = classifyHtml(html);
     if (bad) return bad.status === 'auth' ? { needLogin: true } : bad;
     const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -2319,10 +2363,12 @@ async function navigateToInfinityHDEventPage() {
         try { res = await robustFetch(`${base}/`, { credentials: 'include' }, FETCH_TIMEOUT, 2); }
         catch (e) { return { status: 'failed', message: e.name === 'AbortError' ? '请求超时' : `网络错误：${e.message || e}` }; }
         if (loginRedirected(res)) return authResult();
+        // 先读 body 判登录页，再判状态码，避免未登录被误判成 inactive
+        let html = '';
+        try { html = await res.text(); } catch (e) {}
+        if (looksLikeLoginHtml(html)) return authResult();
         const httpBad = httpStatusToResult(res, { notFound: false });
         if (httpBad) return httpBad;
-        const html = await res.text();
-        if (looksLikeLoginHtml(html)) return authResult();
         const bad = classifyHtml(html);
         if (bad) return bad;
         links = findLinks(new DOMParser().parseFromString(html, 'text/html'));

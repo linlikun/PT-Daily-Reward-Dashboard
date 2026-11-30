@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.18-blue)
+![version](https://img.shields.io/badge/version-11.0.19-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -222,6 +222,13 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.19
+- 修复德语站 `jme-reunit3d.de` 未登录被误报「该站无活动页面 (404)」：登录页判定（多语言）提到 404 判定之前——`classifyHtml` 先把登录页归为 `auth`，再看 404/维护页
+- 登录页识别加入德语（`Einloggen` / `Anmelden` / `Nutzername` / `Passwort` / `Registrieren` 等），沿用土耳其语识别；本地语言词需与密码输入框同时出现才判定，避免正文里「Passwort ändern」误报
+- 修正 4 处探测顺序（`readPage` / `loadEventPage` / 远程提示 / 自动发现路径）：改为先读 body 判登录页、再按 HTTP 状态码判 404/5xx；未登录站返回 404 且 body 为登录页时正确归类 `auth`
+- 新增通用兜底：探测结果为 `inactive(404)` / `timeout` 时，做一次轻量首页登录态复核（10 分钟缓存），命中即改判 `auth`；「活动列表为空/已过期」等已登录结果不复核，避免拖慢扫描
+- CDN 资源版本号同步为 `?v=11.0.19`（含改动过的 `pt-core.js`）
 
 ### 11.0.18
 - 按真实页面 DOM 重构 `retrotoon.world/attendance.php` 签到：签到按钮只认 `input[name="claim"][type="submit"]`（value 为 `🎁 Claim Daily Reward`），不再被中文关键词或 `<a href="attendance.php">Claim it now!</a>` 导航链接干扰
