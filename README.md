@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.16-blue)
+![version](https://img.shields.io/badge/version-11.0.17-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -222,6 +222,11 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.17
+- 修复 `retrotoon.world` 反复刷新却不签到：签到按钮定位不再点 `<a>` 导航链接（那通常指向 `/attendance.php` 自身，只会刷新页面），只认真正的提交按钮；同一天自动点击最多一次，签到提交后带 `#pt-claim` 刷新回来会停止，不再无限重复
+- 修复 `turkseed.com` 未登录却显示「探测超时」：`pt-core.js` 的登录页识别加入土耳其语（`Hesap Giriş` / `Giriş Yap` / `Kullanıcı Adı` / `reşifre`），并为该站加一次 5 秒登录态预检，命中即直接归类 `auth`，不再耗尽 20 秒探测预算
+- CDN 资源版本号同步为 `?v=11.0.17`（含改动过的 `pt-core.js`）
 
 ### 11.0.16
 - 撤销 11.0.15 中把 `retrotoon.world` 误判为 UNIT3D 转盘的改动：该站只有 `/attendance.php` 签到，恢复原 `retrotoon` handler 与 `rewardPath`

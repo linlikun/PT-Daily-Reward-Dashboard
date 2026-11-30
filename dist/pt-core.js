@@ -203,6 +203,8 @@ const looksLikeLoginPage = html => {
     if (!html) return false;
     if (/<form[^>]+action=["'][^"']*\/login/i.test(html)) return true;
     if (/name=["']password["']/i.test(html) && /name=["']username["']/i.test(html)) return true;
+    // 土耳其语站点（如 turkseed.com）的登录页标题是 "Hesap Giriş"，英文标题正则匹配不到
+    if (/Hesap Giri[şs]|Giri[şs] Yap|Kullan[ıi]c[ıi] Ad[ıi]|re[şs]ifre/i.test(html)) return true;
     return /<title>[^<]*\b(login|sign in)\b/i.test(html);
 };
 const looksLikeLoginResponse = res => !!(res && ((res.redirected && /\/(login|auth|signin)/i.test(res.url)) || res.status === 401 || res.status === 403));

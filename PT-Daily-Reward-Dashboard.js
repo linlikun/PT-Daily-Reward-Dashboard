@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.16
-// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 retrotoon.world /attendance.php 签到按钮定位与误报今日已领取
+// @version      11.0.17
+// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 retrotoon.world /attendance.php 签到按钮误判与反复刷新（排除导航链接+同日只点一次），修复 turkseed.com 未登录被误报探测超时
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
 // @match        https://bitporn.eu/*
@@ -70,11 +70,11 @@
 // @match        https://v3x.club/*
 // @match        https://shadow.vip3ra.org/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.16
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.16
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.16
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.16
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.16
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.17
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.17
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.17
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.17
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.17
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -86,7 +86,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.16
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.17
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -889,16 +889,35 @@ function extractRetroToonReward() {
     return tags.length ? clean(tags[tags.length - 1].textContent) : '';
 }
 
-// RetroToon 只有 /attendance.php 签到，没有转盘。旧逻辑固定等 300ms 且只认 name=claim，
-// 页面稍慢或按钮结构一变就会误报「今日已领取」。这里放宽定位，并且只有页面明确显示
-// 今日已签到时才报 already，否则报 failed + 诊断信息，避免静默误报。
+// RetroToon 只有 /attendance.php 签到，没有转盘。旧逻辑固定等 300ms 且只认 name=claim。
+// 注意：只能找真正的提交按钮，绝不能点 <a> 里的「签到」导航链接——那通常指向
+// attendance.php 自身，点了只会刷新页面，造成「反复刷新却没签到」。
 function findRetroToonClaimButton() {
-    const direct = document.querySelector('input[name="claim"][type="submit"], button[name="claim"]');
-    if (direct && !direct.disabled) return direct;
-    const cands = [...document.querySelectorAll('button, input[type="submit"], a, [wire\\:click]')]
-        .filter(el => el && !el.disabled && el.offsetParent !== null);
-    const ok = /签到|领取|每日奖励|每日签到|claim|attend|check\s*in/i;
-    return cands.find(el => ok.test((el.innerText || el.value || el.textContent || ''))) || null;
+    const selectors = [
+        'input[name="claim"][type="submit"]',
+        'button[name="claim"]',
+        'form[action*="attendance"] button[type="submit"]',
+        'form[action*="claim"] button[type="submit"]',
+        'input[type="submit"][value*="签到"]',
+        'input[type="submit"][value*="领取"]',
+        'button[type="submit"]'
+    ];
+    for (const sel of selectors) {
+        const el = document.querySelector(sel);
+        if (el && !el.disabled) return el;
+    }
+    return null;
+}
+// 同一天只自动尝试点击一次：签到提交后页面可能带着 #pt-claim 刷新回来，
+// 若没有这个保护会再次点击 → 无限刷新。
+const RETROTOON_ATTEMPT_KEY = 'pt_retrotoon_claim_attempt_v1';
+function retroToonAttemptedToday() {
+    const day = getSiteToday('retrotoon.world').slice(0, 10);
+    const v = gmGet(RETROTOON_ATTEMPT_KEY, 0, '');
+    return String(v).slice(0, 10) === day;
+}
+function markRetroToonAttempted() {
+    gmSet(RETROTOON_ATTEMPT_KEY, getSiteToday('retrotoon.world').slice(0, 10));
 }
 function retroToonLooksClaimed() {
     const dayNum = String(Number(getSiteToday('retrotoon.world').split('-')[2]));
@@ -1811,11 +1830,28 @@ const SITE_PROBES = {
         : { status: 'already', message: '签到和转盘均已完成' }),
 };
 
+// turkseed.com 未登录时返回土耳其语登录页（Hesap Giriş），通用探测会继续去 /events
+// 反复尝试直到 20s 预算耗尽，最终显示「探测超时」而不是「未登录」。
+// 先用一次短请求识别登录态，识别不到再走通用流程，不影响正常站点。
+async function turkseedLoginPrecheck() {
+    try {
+        const res = await robustFetch('https://turkseed.com/', { timeout: 5000 }, 0, 1);
+        if (loginRedirected(res) || res.status === 401 || res.status === 403) return authResult('会话已过期，需要重新登录');
+        const html = await res.text();
+        if (looksLikeLoginHtml(html)) return authResult('会话已过期，需要重新登录');
+    } catch (e) {}
+    return null;
+}
+
 async function probeRemoteSite(host) {
     const cfg = ALL_KNOWN_SITES[host];
     if (!cfg) return { status: 'skip', message: '未配置的站点' };
     if (KNOWN_INACTIVE[host] && !getPromoted().includes(host)) {
         return { status: 'inactive', message: KNOWN_INACTIVE[host].reason || '无活动' };
+    }
+    if (host === 'turkseed.com') {
+        const auth = await turkseedLoginPrecheck();
+        if (auth) return auth;
     }
     if (SITE_PROBES[host]) {
         // 探针返回空表示"给不出结论"，交给开 tab 的 DOM 流程
@@ -2387,6 +2423,13 @@ const claimOnRetroToon = guardLogin(async () => {
     if (/[?&]claimed=1/.test(location.search)) {
         return { status: 'claimed', message: extractRetroToonReward() || '已成功领取每日奖励' };
     }
+    // 提交后页面若带 #pt-claim 刷新回来，先看是否真的已签到，再决定是否停止
+    if (retroToonLooksClaimed()) {
+        return { status: 'already', message: extractRetroToonReward() || '今日已领取' };
+    }
+    if (retroToonAttemptedToday()) {
+        return { status: 'failed', message: '今日已自动尝试过签到但未检测到成功标记，已停止自动刷新（请手动确认）' };
+    }
     // 等待按钮渲染，最多 5 秒；页面明确已签到才提前结束
     await waitFor(() => !!findRetroToonClaimButton() || retroToonLooksClaimed(), 5000, 200);
     const claimBtn = findRetroToonClaimButton();
@@ -2399,6 +2442,7 @@ const claimOnRetroToon = guardLogin(async () => {
             ? { status: 'already', message: extractRetroToonReward() || '今日已领取' }
             : { status: 'failed', message: '未找到签到按钮，且页面未显示已签到（需检查页面结构）' };
     }
+    markRetroToonAttempted();
     try { claimBtn.click(); return { status: 'navigating' }; }
     catch (e) { return { status: 'failed', message: `点击失败：${e.message || e}` }; }
 });
