@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.19-blue)
+![version](https://img.shields.io/badge/version-11.0.20-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -222,6 +222,12 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.20
+- 修复 `retrotoon.world` 反复刷新却签到失败：移除 11.0.16 起加入的「当日一次性点击锁」（`RETROTOON_ATTEMPT_KEY`）——一旦某次 POST 因网络/CSRF/页面慢失败，当天就再也不会点按钮，永久卡在 failed
+- 签到判据回归 11.0.11~11.0.13 的简洁可靠逻辑：`Claim Daily Reward` 提交按钮在 = 未签到就点，按钮消失 = 已签到；不再依赖日历格/文案去猜成功与否
+- 提交冷却从「当日一次」改为 60 秒短冷却，只挡住回执页瞬间的重复提交，超时后允许自愈重试
+- CDN 资源版本号同步为 `?v=11.0.20`
 
 ### 11.0.19
 - 修复德语站 `jme-reunit3d.de` 未登录被误报「该站无活动页面 (404)」：登录页判定（多语言）提到 404 判定之前——`classifyHtml` 先把登录页归为 `auth`，再看 404/维护页
