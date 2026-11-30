@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.17-blue)
+![version](https://img.shields.io/badge/version-11.0.18-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -222,6 +222,12 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.18
+- 按真实页面 DOM 重构 `retrotoon.world/attendance.php` 签到：签到按钮只认 `input[name="claim"][type="submit"]`（value 为 `🎁 Claim Daily Reward`），不再被中文关键词或 `<a href="attendance.php">Claim it now!</a>` 导航链接干扰
+- 成功判定改用页面真实信号：当天日历格 `.att-cal-cell--today` 变为 `.att-cal-cell--claimed` 且出现 `.att-cal-claimed-tag`（如 `✓ +104pts`），同时顶部 `Daily Gift Available!` 横幅消失；奖励直接从当天格提取
+- 表单是 `method=post` 且无 action，POST 回当前页不带 `?claimed=1`：删除该死代码，改为提交前写标记、回执页据此判定「本次领取成功」并上报 `claimed`，避免误报 `already` 或反复刷新
+- CDN 资源版本号同步为 `?v=11.0.18`
 
 ### 11.0.17
 - 修复 `retrotoon.world` 反复刷新却不签到：签到按钮定位不再点 `<a>` 导航链接（那通常指向 `/attendance.php` 自身，只会刷新页面），只认真正的提交按钮；同一天自动点击最多一次，签到提交后带 `#pt-claim` 刷新回来会停止，不再无限重复

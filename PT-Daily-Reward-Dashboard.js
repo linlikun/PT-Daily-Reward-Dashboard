@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.17
-// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 retrotoon.world /attendance.php 签到按钮误判与反复刷新（排除导航链接+同日只点一次），修复 turkseed.com 未登录被误报探测超时
+// @version      11.0.18
+// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
 // @match        https://bitporn.eu/*
@@ -70,11 +70,11 @@
 // @match        https://v3x.club/*
 // @match        https://shadow.vip3ra.org/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.17
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.17
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.17
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.17
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.17
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.18
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.18
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.18
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.18
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.18
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -86,7 +86,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.17
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.18
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -875,41 +875,54 @@ function extractRewardText() {
     return messagesOf(art).join('，');
 }
 
-function extractRetroToonReward() {
-    const clean = s => (s || '').replace(/[\u2713\u2714]/g, '').replace(/\s+/g, ' ').trim().replace(/^\+\s*/, '');
-    const dayNum = String(Number(getSiteToday('retrotoon.world').split('-')[2]));
-    for (const cell of document.querySelectorAll('.att-cal-cell--claimed, .att-cal-cell--today')) {
-        const b = cell.querySelector('b');
-        if (b && b.textContent.trim() === dayNum) {
-            const tag = cell.querySelector('.att-cal-claimed-tag');
-            if (tag) return clean(tag.textContent);
-        }
-    }
-    const tags = document.querySelectorAll('.att-cal-claimed-tag');
-    return tags.length ? clean(tags[tags.length - 1].textContent) : '';
+// ---- RetroToon /attendance.php 每日签到（按 2026-11-30 真实 DOM 适配）----
+// 签到按钮：<form method="post"><input type="hidden" name="csrf_token" ...>
+//           <input type="submit" name="claim" value="🎁 Claim Daily Reward" class="rt-btn rt-btn--primary"></form>
+//   form 无 action → POST 回当前 /attendance.php，成功后**没有** ?claimed=1 参数。
+// 未签到：当天格 <td class='att-cal-cell att-cal-cell--today'><b>30</b>🎁</td>，
+//         顶部 .rt-banner--warning 含 "Daily Gift Available!"。
+// 已签到：当天格变 .att-cal-cell--claimed 且出现 .att-cal-claimed-tag（如 "✓ +104pts"），
+//         claim 提交按钮消失。
+const RETROTOON_CLAIM_RE = /claim\s*daily\s*reward|daily\s*reward|领取每日奖励|领取奖励|签到|claim/i;
+const cleanRetroTag = s => (s || '').replace(/[\u2713\u2714✓✗]/g, '').replace(/\s+/g, ' ').trim().replace(/^\+\s*/, '');
+
+function findRetroToonClaimButton() {
+    // 只认真正的提交按钮。<a href="attendance.php">Claim it now!</a> 指向自身，点了只会刷新，绝不能点。
+    const cands = [...document.querySelectorAll('input[type="submit"], button[type="submit"], input[name="claim"]')];
+    const exact = cands.find(el => el.name === 'claim' && RETROTOON_CLAIM_RE.test(el.value || el.textContent || ''));
+    if (exact && !exact.disabled) return exact;
+    const byName = cands.find(el => el.name === 'claim');
+    return byName && !byName.disabled ? byName : null;
 }
 
-// RetroToon 只有 /attendance.php 签到，没有转盘。旧逻辑固定等 300ms 且只认 name=claim。
-// 注意：只能找真正的提交按钮，绝不能点 <a> 里的「签到」导航链接——那通常指向
-// attendance.php 自身，点了只会刷新页面，造成「反复刷新却没签到」。
-function findRetroToonClaimButton() {
-    const selectors = [
-        'input[name="claim"][type="submit"]',
-        'button[name="claim"]',
-        'form[action*="attendance"] button[type="submit"]',
-        'form[action*="claim"] button[type="submit"]',
-        'input[type="submit"][value*="签到"]',
-        'input[type="submit"][value*="领取"]',
-        'button[type="submit"]'
-    ];
-    for (const sel of selectors) {
-        const el = document.querySelector(sel);
-        if (el && !el.disabled) return el;
+// 返回 { ok, reward }；ok=true 表示页面明确显示"今天已签到"
+function retroToonTodayClaimed() {
+    const dayNum = String(Number(getSiteToday('retrotoon.world').split('-')[2]));
+    for (const cell of document.querySelectorAll('.att-cal-cell')) {
+        const b = cell.querySelector('b');
+        if (!b || b.textContent.trim() !== dayNum) continue;
+        const tag = cell.querySelector('.att-cal-claimed-tag');
+        if (cell.classList.contains('att-cal-cell--claimed') || tag) {
+            return { ok: true, reward: tag ? cleanRetroTag(tag.textContent) : '' };
+        }
+        return { ok: false, reward: '' };
     }
-    return null;
+    // 兜底：找不到今天格时，须 claim 按钮消失 + 无 Gift banner + 明确已领文案才算
+    const text = document.body.innerText || '';
+    const noClaim = !findRetroToonClaimButton() && !/Daily Gift Available/i.test(text);
+    return { ok: noClaim && /已签到|已领取|今日已签|already claimed|claimed today/i.test(text), reward: '' };
 }
-// 同一天只自动尝试点击一次：签到提交后页面可能带着 #pt-claim 刷新回来，
-// 若没有这个保护会再次点击 → 无限刷新。
+
+function extractRetroToonReward() {
+    const r = retroToonTodayClaimed();
+    if (r.reward) return r.reward;
+    const tags = document.querySelectorAll('.att-cal-claimed-tag');
+    return tags.length ? cleanRetroTag(tags[tags.length - 1].textContent) : '';
+}
+
+// 提交前打标记，回执页据此判断"本次领取是否成功"，避免误报 already 或反复刷新。
+const RETROTOON_SUBMIT_KEY = 'pt_retrotoon_submit_pending_v1';
+// 同一天自动点击最多一次：防止回执页未渲染完成时重复提交。
 const RETROTOON_ATTEMPT_KEY = 'pt_retrotoon_claim_attempt_v1';
 function retroToonAttemptedToday() {
     const day = getSiteToday('retrotoon.world').slice(0, 10);
@@ -919,14 +932,7 @@ function retroToonAttemptedToday() {
 function markRetroToonAttempted() {
     gmSet(RETROTOON_ATTEMPT_KEY, getSiteToday('retrotoon.world').slice(0, 10));
 }
-function retroToonLooksClaimed() {
-    const dayNum = String(Number(getSiteToday('retrotoon.world').split('-')[2]));
-    for (const cell of document.querySelectorAll('.att-cal-cell--claimed, .att-cal-cell--today')) {
-        const b = cell.querySelector('b');
-        if (b && b.textContent.trim() === dayNum && cell.classList.contains('att-cal-cell--claimed')) return true;
-    }
-    return /已签到|已领取|今日已签|claimed\s*today|already\s*claimed/i.test(document.body.innerText || '');
-}
+function retroToonLooksClaimed() { return retroToonTodayClaimed().ok; }
 
 const parseCzBalance = t => parseFloat(String(t || '').replace(/,/g, '')) || 0;
 function getCzCurrentBalance() {
@@ -2417,34 +2423,41 @@ const claimOnSeedCore = guardLogin(async () => {
 });
 
 const claimOnRetroToon = guardLogin(async () => {
-    // 保留 #pt-claim 标记：若发生跳转，新页面仍能识别为脚本打开的领取 tab
+    // 保留 #pt-claim 标记：POST 回当前页后 main() 仍能识别为脚本打开的领取 tab
     const nav = ensurePath('attendance.php', '/attendance.php', { hash: CLAIM_HASH });
     if (nav) return nav;
-    if (/[?&]claimed=1/.test(location.search)) {
-        return { status: 'claimed', message: extractRetroToonReward() || '已成功领取每日奖励' };
+    // 等日历/按钮渲染（页面较大，最多 8s）
+    await waitFor(() => !!document.querySelector('.att-cal-cell') || !!findRetroToonClaimButton(), 8000, 200);
+
+    const claimed = retroToonTodayClaimed();
+    const pending = gmGet(RETROTOON_SUBMIT_KEY, 0, 0);
+    // 提交刚回来且页面已显示今日签到 → 本次领取成功，报 claimed（不再误报 already）
+    if (pending && claimed.ok) {
+        GM_deleteValue(RETROTOON_SUBMIT_KEY);
+        return { status: 'claimed', message: claimed.reward || extractRetroToonReward() || '已成功领取每日奖励' };
     }
-    // 提交后页面若带 #pt-claim 刷新回来，先看是否真的已签到，再决定是否停止
-    if (retroToonLooksClaimed()) {
-        return { status: 'already', message: extractRetroToonReward() || '今日已领取' };
+    if (claimed.ok) {
+        return { status: 'already', message: claimed.reward || extractRetroToonReward() || '今日已领取' };
+    }
+    // 提交过但仍未签到 → 停止，避免反复刷新
+    if (pending) {
+        GM_deleteValue(RETROTOON_SUBMIT_KEY);
+        log('[RetroToon] 提交后未检测到今日签到标记，停止自动重试');
+        return { status: 'failed', message: '已提交签到但未检测到成功，已停止自动刷新（请手动确认）' };
     }
     if (retroToonAttemptedToday()) {
         return { status: 'failed', message: '今日已自动尝试过签到但未检测到成功标记，已停止自动刷新（请手动确认）' };
     }
-    // 等待按钮渲染，最多 5 秒；页面明确已签到才提前结束
-    await waitFor(() => !!findRetroToonClaimButton() || retroToonLooksClaimed(), 5000, 200);
+
     const claimBtn = findRetroToonClaimButton();
     if (!claimBtn) {
-        const cands = [...document.querySelectorAll('button, input[type="submit"], a, [wire\\:click]')]
-            .filter(el => el && el.offsetParent !== null)
-            .map(el => (el.innerText || el.value || el.textContent || '').trim()).filter(Boolean).slice(0, 12);
-        log(`[RetroToon] 未找到签到按钮；候选=${cands.join(' | ')}；正文=${(document.body.innerText || '').slice(0, 200)}`);
-        return retroToonLooksClaimed()
-            ? { status: 'already', message: extractRetroToonReward() || '今日已领取' }
-            : { status: 'failed', message: '未找到签到按钮，且页面未显示已签到（需检查页面结构）' };
+        log(`[RetroToon] 未找到 Claim Daily Reward 按钮；正文=${(document.body.innerText || '').slice(0, 240)}`);
+        return { status: 'failed', message: '未找到 Claim Daily Reward 签到按钮（页面结构可能已变）' };
     }
     markRetroToonAttempted();
+    gmSet(RETROTOON_SUBMIT_KEY, Date.now());
     try { claimBtn.click(); return { status: 'navigating' }; }
-    catch (e) { return { status: 'failed', message: `点击失败：${e.message || e}` }; }
+    catch (e) { GM_deleteValue(RETROTOON_SUBMIT_KEY); return { status: 'failed', message: `点击失败：${e.message || e}` }; }
 });
 
 async function doDigitalCoreClaim() {
@@ -3963,11 +3976,6 @@ async function main() {
             return closeSelf();
         }
         return finishClaim(await handleMultiEventClaim());
-    }
-    if (cfg && cfg.handler === 'retrotoon' && location.pathname.includes('attendance.php') && /[?&]claimed=1/.test(location.search)) {
-        await sleep(300);
-        setSiteStatus(HOST, { status: 'claimed', message: extractRetroToonReward() || '已成功领取每日奖励' });
-        return closeSelf();
     }
     // czteam / seedcore 只能在脚本打开的领取标签里直接领取。用户手动打开站点首页时
     // 没有领取 hash，必须渲染面板交由用户控制，不能自动领取（否则还会被误关页面）。
