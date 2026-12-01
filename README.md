@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.20-blue)
+![version](https://img.shields.io/badge/version-11.0.21-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -104,7 +104,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 | `czteam` | 1 | CZTeam 每日礼物 |
 | `seedcore` | 1 | SeedCore 气泡/日期玩法 |
 | `retrotoon` | 1 | RetroToon 每日签到（`/attendance.php`） |
-| `spinwheel` | 1 | 0DayFiles：签到 + 转盘双任务 |
+| `spinwheel` | 1 | 0DayFiles：签到 + 转盘 + 圣诞倒数礼物三任务（12/1–12/27） |
 | `yuscene_spinwheel` | 1 | YUSCENE：转盘 + 万圣节南瓜双任务 |
 | `polishtorrent` | 1 | PolishTorrent 转盘 |
 | `myfunzone` | 1 | MyFunZone 转盘 |
@@ -222,6 +222,13 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.21
+- 新增 `0dayfiles.net` 圣诞倒数礼物：识别 `/holidays/christmas` 上 `Unwrap today's gift` 表单，自动提交到 `/holidays/christmas/advent`
+- 跨 POST 回跳用 sessionStorage 记录提交前点灯数，按「点灯数增加 / 礼物表单消失 / 页面提示」判定成功，避免误报已领或反复提交
+- 礼物按站点 UTC 00:00 重置，当日只领一次；仅在 12 月 1–27 日调度，非活动季不空开标签
+- 面板 0DayFiles 单元格新增圣诞礼物状态行，操作列新增「🎄 圣诞礼物」直达链接；签到/转盘/礼物各自独立状态，互不覆盖
+- CDN 资源版本号同步为 `?v=11.0.21`
 
 ### 11.0.20
 - 修复 `retrotoon.world` 反复刷新却签到失败：移除 11.0.16 起加入的「当日一次性点击锁」（`RETROTOON_ATTEMPT_KEY`）——一旦某次 POST 因网络/CSRF/页面慢失败，当天就再也不会点按钮，永久卡在 failed

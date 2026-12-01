@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.20
-// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试
+// @version      11.0.21
+// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
 // @match        https://bitporn.eu/*
@@ -70,11 +70,11 @@
 // @match        https://v3x.club/*
 // @match        https://shadow.vip3ra.org/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.20
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.20
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.20
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.20
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.20
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.21
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.21
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.21
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.21
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.21
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -86,7 +86,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.20
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.21
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -245,7 +245,8 @@ const SEQUENTIAL_TIMEOUT = 40000, SEQUENTIAL_GAP = 400, HARD_TIMEOUT_MARGIN = 10
       PROBE_SITE_BUDGET = 20000, DIRECT_CLAIM_TIMEOUT = 5000;
 
 const SPIN_CHECK_TICK = 10 * MIN,
-      ATTENDANCE_CHECK_TICK = 60 * MIN, ATTENDANCE_FIRST_DELAY = 30 * 1000;
+      ATTENDANCE_CHECK_TICK = 60 * MIN, ATTENDANCE_FIRST_DELAY = 30 * 1000,
+      XMAS_CHECK_TICK = 60 * MIN, XMAS_ATTEMPT_COOLDOWN = 30 * MIN;
 
 const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       FAILURE_KEY_PREFIX = 'pt_failure_count_v60_',
@@ -262,6 +263,10 @@ const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       ATTENDANCE_LAST_CONFIRMED_KEY = 'pt_0df_attendance_last_confirmed',
       ATTENDANCE_LAST_ATTEMPT_KEY   = 'pt_0df_attendance_last_attempt',
       ATTENDANCE_LAST_REWARD_KEY    = 'pt_0df_attendance_last_reward',
+      XMAS_LAST_DATE_KEY            = 'pt_0df_xmas_last_date',
+      XMAS_LAST_REWARD_KEY          = 'pt_0df_xmas_last_reward',
+      XMAS_ATTEMPT_KEY              = 'pt_0df_xmas_last_attempt',
+      XMAS_PENDING_SESSION          = 'pt_0df_xmas_pending',
       YUSCENE_SPIN_NEXT_KEY   = 'pt_yuscene_spin_next_v1',
       MYFUNZONE_SPIN_NEXT_KEY = 'pt_myfunzone_spin_next_v1',
       SPINWHEEL_NEXT_KEY      = 'pt_spinwheel_next_v1',
@@ -359,7 +364,7 @@ const ADMIN_PATH_RE    = /^\/(admin|staff|moderat|manage|acp|mcp|control-?panel)
 
 let isAutoScanRunning = false, isSequentialRunning = false;
 let listenersRegistered = false;
-const _timers = { spin: null, attendance: null, yuscene: null };
+const _timers = { spin: null, attendance: null, yuscene: null, xmas: null };
 
 const PTLog = CORE.createLogger({ tag: LOG, host: HOST });
 const log = PTLog.log, logWarn = PTLog.warn, logError = PTLog.error;
@@ -537,11 +542,12 @@ function setSiteStatus(host, status, suffix) {
     let finalStatus = status;
     // 优化：针对多任务站点剥离状态
     if (MULTI_TASK_SITES.has(host) && !suffix) {
-        const isSubTask = location.pathname === '/attendance' || location.pathname === '/spin-wheel' || location.pathname === '/spin';
+        const isSubTask = location.pathname === '/attendance' || location.pathname === '/spin-wheel' || location.pathname === '/spin' || location.pathname.includes('/holidays/christmas');
         const subKey = keyFor(host, 'sub');
         let sub = GM_getValue(subKey, {});
         if (isSubTask) {
-            const subType = location.pathname.includes('attendance') ? 'attendance' : 'spin';
+            const subType = location.pathname.includes('attendance') ? 'attendance'
+                : (location.pathname.includes('/holidays/christmas') ? 'xmas' : 'spin');
             sub[subType] = status.status;
             GM_setValue(subKey, sub);
         }
@@ -1829,8 +1835,8 @@ const SITE_PROBES = {
     'czteam.me': czteamProbe,
     'seedcore.net': seedcoreProbe,
     '0dayfiles.net': async () => (has0DayFilesTask()
-        ? { status: 'available', message: '有签到/转盘任务待处理' }
-        : { status: 'already', message: '签到和转盘均已完成' }),
+        ? { status: 'available', message: '有签到/转盘/圣诞礼物任务待处理' }
+        : { status: 'already', message: '签到、转盘和圣诞礼物均已完成' }),
 };
 
 // turkseed.com 未登录时返回土耳其语登录页（Hesap Giriş），通用探测会继续去 /events
@@ -2086,6 +2092,7 @@ const buildClaimUrl = (host, mode = 'claim') => {
             : `https://${host}/prize-wheel${hash}`;
     }
     if (host === '0dayfiles.net') {
+        if (mode === 'xmas') return `https://0dayfiles.net${XMAS_ADVENT_PATH}${hash}`;
         return `https://0dayfiles.net/${attendanceDone() ? 'spin-wheel' : 'attendance'}${hash}`;
     }
     const cfg = ALL_KNOWN_SITES[host];
@@ -2614,6 +2621,80 @@ const claimOn0DayFilesSpinWheel = guardLogin(async () => {
     return { status: result.nothing ? 'empty' : 'claimed', message: `本次：${reward}${result.golden ? ' ★ Golden' : ''}` };
 });
 
+// 0DayFiles 圣诞倒数礼物：/holidays/christmas 上每天一扇门，表单 POST 到
+// /holidays/christmas/advent。按站点规则礼物在 UTC 00:00 重置，所以直接用 UTC 日期做当日锁。
+const XMAS_ADVENT_PATH = '/holidays/christmas';
+const xmasUtcDay = () => new Date().toISOString().slice(0, 10);
+// 站点公告：12 月 1–27 日开放；非活动季不定时开无意义的领取标签。
+const xmasInSeason = () => { const d = new Date(); return d.getUTCMonth() === 11 && d.getUTCDate() <= 27; };
+const xmasDone = () => GM_getValue(XMAS_LAST_DATE_KEY, '') === xmasUtcDay();
+function findXmasAdventForm() {
+    const forms = [...document.querySelectorAll('form[action*="/holidays/christmas/advent"]')];
+    return forms.find(f => /Unwrap|open|gift/i.test(f.textContent || '') || f.querySelector('.xm-gift__open')) || forms[0] || null;
+}
+function xmasLitCount() {
+    const el = document.querySelector('.xm-advent__count b');
+    const n = el ? parseInt(el.textContent.trim(), 10) : NaN;
+    return Number.isFinite(n) ? n : null;
+}
+function xmasAlertText() {
+    const alerts = document.querySelector('.alerts');
+    return alerts ? ((alerts.innerText || alerts.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160)) : '';
+}
+const claimOn0DayFilesXmas = guardLogin(async () => {
+    const nav = ensurePath('holidays/christmas', XMAS_ADVENT_PATH, { hash: CLAIM_HASH });
+    if (nav) return nav;
+
+    // 表单 POST 后服务端会重定向回本页面；用 sessionStorage 记住提交前的点灯数，跨跳转确认结果。
+    let pending = '';
+    try { pending = sessionStorage.getItem(XMAS_PENDING_SESSION) || ''; sessionStorage.removeItem(XMAS_PENDING_SESSION); } catch (e) {}
+    if (pending) {
+        const before = parseInt(pending.split('|')[0], 10) || 0;
+        const lit = xmasLitCount();
+        const form = findXmasAdventForm();
+        const alertText = xmasAlertText();
+        const successAlert = !!alertText && !/already|claimed|tomorrow|明日|已领/i.test(alertText)
+            && /unwrap|opened|received|bonus|\bbon\b|gift/i.test(alertText);
+        if (alertText && /already|claimed|tomorrow|明日|已领/i.test(alertText)) {
+            GM_setValue(XMAS_LAST_DATE_KEY, xmasUtcDay());
+            GM_setValue(XMAS_ATTEMPT_KEY, Date.now());
+            return { status: 'already', message: `圣诞礼物：${alertText}` };
+        }
+        if ((lit !== null && lit > before) || (!form && lit !== null && lit > 0) || successAlert) {
+            GM_setValue(XMAS_LAST_DATE_KEY, xmasUtcDay());
+            GM_setValue(XMAS_LAST_REWARD_KEY, alertText || `第 ${lit} 扇门已点亮`);
+            return { status: 'claimed', message: alertText ? `圣诞礼物：${alertText}` : `圣诞礼物已领取 · 已点亮 ${lit}/24` };
+        }
+        GM_setValue(XMAS_ATTEMPT_KEY, Date.now());
+        return { status: 'failed', message: alertText ? `提交后未确认：${alertText}` : '提交后未确认礼物状态，请手动检查' };
+    }
+
+    if (xmasDone()) return { status: 'already', message: '今日圣诞礼物已领取' };
+    await waitFor(() => document.querySelector('.xm-advent, .xm-gift, .xm-advent__count'), 8000, 200);
+    const lit = xmasLitCount();
+    const form = findXmasAdventForm();
+    if (!form) {
+        if (lit !== null && lit > 0) {
+            GM_setValue(XMAS_LAST_DATE_KEY, xmasUtcDay());
+            return { status: 'already', message: `今日圣诞礼物已领取 · 已点亮 ${lit}/24` };
+        }
+        return { status: 'notopen', message: '圣诞礼物入口今日未开放' };
+    }
+    const btn = form.querySelector('.xm-gift__open, button[type="submit"], input[type="submit"]');
+    if (!btn) return { status: 'skip', message: '找到礼物表单但没有领取按钮' };
+    if (btn.disabled) return { status: 'already', message: '礼物按钮已禁用，可能已领取' };
+    try {
+        sessionStorage.setItem(XMAS_PENDING_SESSION, `${lit || 0}|${Date.now()}`);
+        if (typeof form.requestSubmit === 'function') form.requestSubmit(btn);
+        else btn.click();
+    } catch (e) {
+        try { sessionStorage.removeItem(XMAS_PENDING_SESSION); } catch (e2) {}
+        return { status: 'failed', message: `提交礼物失败：${e.message || e}` };
+    }
+    GM_setValue(XMAS_ATTEMPT_KEY, Date.now());
+    return { status: 'navigating' };
+});
+
 function parseYusceneNextTs(statusText, nextTime) {
     const dayMatch = nextTime.match(/(\d+)\s*天/);
     const hourMatch = nextTime.match(/(\d+)\s*小时/);
@@ -2964,8 +3045,13 @@ function checkDailyReset() {
     if (HOST === '0dayfiles.net') {
         GM_deleteValue(ATTENDANCE_LAST_CONFIRMED_KEY);
         GM_deleteValue(ATTENDANCE_LAST_REWARD_KEY);
+        GM_deleteValue(XMAS_LAST_DATE_KEY);
+        GM_deleteValue(XMAS_LAST_REWARD_KEY);
         GM_setValue(SPINWHEEL_NEXT_KEY, 0);
-        try { sessionStorage.removeItem('pt_0df_attendance_reward'); } catch (e) {}
+        try {
+            sessionStorage.removeItem('pt_0df_attendance_reward');
+            sessionStorage.removeItem(XMAS_PENDING_SESSION);
+        } catch (e) {}
     }
     if (HOST === 'myfunzone.org') GM_deleteValue(MYFUNZONE_SPIN_NEXT_KEY);
     if (HOST === 'filelist.io') GM_deleteValue(FILELIST_SPIN_NEXT_KEY);
@@ -2993,6 +3079,7 @@ function cleanupStalePending() {
 const RESET_GLOBAL_KEYS = [
     CZ_BALANCE_KEY, SEEDCORE_BUBBLE_BEFORE, SEEDCORE_DATE_BEFORE, DC_POINTS_KEY,
     ATTENDANCE_LAST_CONFIRMED_KEY, ATTENDANCE_LAST_ATTEMPT_KEY, ATTENDANCE_LAST_REWARD_KEY,
+    XMAS_LAST_DATE_KEY, XMAS_LAST_REWARD_KEY, XMAS_ATTEMPT_KEY,
     AUTO_SCAN_TIME_KEY, TASK_LOCK_KEY,
     MYFUNZONE_SPIN_NEXT_KEY, PUMPKIN_LAST_CLAIM_KEY, PUMPKIN_LAST_REWARD_KEY,
     PUMPKIN_ATTEMPT_KEY,   // 活动是否已下线（PUMPKIN_RETIRED_KEY）属于事实，不随"重置今日状态"复活
@@ -3013,6 +3100,7 @@ function resetAllStatuses() {
     try {
         sessionStorage.removeItem(SEEDCORE_BUBBLE_BEFORE);
         sessionStorage.removeItem('pt_0df_attendance_reward');
+        sessionStorage.removeItem(XMAS_PENDING_SESSION);
         clearCollectedRewards(HOST);
     } catch (e) {}
     refreshUI();
@@ -3035,7 +3123,7 @@ function clearHostCache(host) {
     const HOST_ONLY = {
         'yu-scene.net': { keys: ['pt_yuscene_spin_next_v1', 'pt_yuscene_pumpkin_status_v1', 'pt_pumpkin_last_claim_v1', 'pt_pumpkin_last_reward_v1', 'pt_pumpkin_retired_v1'] },
         'myfunzone.org': { keys: ['pt_myfunzone_spin_next_v1'] },
-        '0dayfiles.net': { keys: ['pt_spinwheel_next_v1', 'pt_spinwheel_last_reward_v1', 'pt_0df_attendance_last_confirmed', 'pt_0df_attendance_last_attempt', 'pt_0df_attendance_last_reward'] },
+        '0dayfiles.net': { keys: ['pt_spinwheel_next_v1', 'pt_spinwheel_last_reward_v1', 'pt_0df_attendance_last_confirmed', 'pt_0df_attendance_last_attempt', 'pt_0df_attendance_last_reward', 'pt_0df_xmas_last_date', 'pt_0df_xmas_last_reward', 'pt_0df_xmas_last_attempt'] },
         'filelist.io': { keys: ['pt_filelist_spin_next_v1', 'pt_filelist_last_reward_v1'] },
         'czteam.me': { keys: ['pt_cz_balance_before'] },
         'seedcore.net': { keys: ['pt_seedcore_bubble_before', 'pt_seedcore_date_before'] },
@@ -3085,7 +3173,9 @@ function getScanTargets(excludeHost) {
     return [...scan];
 }
 
-const has0DayFilesTask = () => !attendanceDone() || GM_getValue(SPINWHEEL_NEXT_KEY, 0) <= Date.now();
+const has0DayFilesTask = () => !attendanceDone()
+    || GM_getValue(SPINWHEEL_NEXT_KEY, 0) <= Date.now()
+    || (xmasInSeason() && !xmasDone());
 // 转盘才是任务；南瓜是顺带试一次的附加动作，不能让它单独把 yu-scene 永久钉在任务列表里
 const hasYusceneTask = () => !yusceneWheelDone();
 const hasFilelistTask = () => GM_getValue(FILELIST_SPIN_NEXT_KEY, 0) <= Date.now();
@@ -3111,6 +3201,14 @@ function check0DayFilesAttendance() {
     GM_setValue(ATTENDANCE_LAST_ATTEMPT_KEY, Date.now());
     spawnClaimTab('https://0dayfiles.net/attendance' + CLAIM_HASH);
 }
+function check0DayFilesXmas() {
+    if (GM_getValue(AUTO_SCAN_ENABLED, true) !== true || isTaskLocked()) return;
+    if (location.pathname.includes('/holidays/christmas')) return;
+    if (!xmasInSeason() || xmasDone()) return;
+    if (Date.now() - GM_getValue(XMAS_ATTEMPT_KEY, 0) < XMAS_ATTEMPT_COOLDOWN) return;
+    GM_setValue(XMAS_ATTEMPT_KEY, Date.now());
+    spawnClaimTab('https://0dayfiles.net' + XMAS_ADVENT_PATH + CLAIM_HASH);
+}
 function checkYusceneSpin() {
     if (GM_getValue(AUTO_SCAN_ENABLED, true) !== true || isTaskLocked()) return;
     const nextTs = GM_getValue(YUSCENE_SPIN_NEXT_KEY, 0);
@@ -3131,6 +3229,10 @@ function startSpinTimers() {
     if (!_timers.attendance) {
         setTimeout(check0DayFilesAttendance, ATTENDANCE_FIRST_DELAY);
         _timers.attendance = setInterval(check0DayFilesAttendance, ATTENDANCE_CHECK_TICK);
+    }
+    if (!_timers.xmas) {
+        setTimeout(check0DayFilesXmas, ATTENDANCE_FIRST_DELAY + 3000);
+        _timers.xmas = setInterval(check0DayFilesXmas, XMAS_CHECK_TICK);
     }
     if (!_timers.yuscene) {
         checkYusceneSpin();
@@ -3191,6 +3293,11 @@ async function startAutoScan(isAuto = false) {
             if (GM_getValue(SPINWHEEL_NEXT_KEY, 0) <= Date.now()) {
                 GM_setValue(SPINWHEEL_NEXT_KEY, 0);
                 spawnClaimTab('https://0dayfiles.net/spin-wheel' + CLAIM_HASH);
+            }
+            if (xmasInSeason() && !xmasDone() && Date.now() - GM_getValue(XMAS_ATTEMPT_KEY, 0) >= XMAS_ATTEMPT_COOLDOWN) {
+                GM_setValue(XMAS_ATTEMPT_KEY, Date.now());
+                // 和签到/转盘错开一点，避免同一站点三个后台标签同时抢状态
+                setTimeout(() => spawnClaimTab('https://0dayfiles.net' + XMAS_ADVENT_PATH + CLAIM_HASH), 900);
             }
         }
         log(`[Scan] 阶段 1：并发探测 ${allTargets.length} 个站点`);
@@ -3590,7 +3697,15 @@ const zerofilesCellHtml = () => {
         ? `<span style="color:#9ccc65">✅ 已签到</span>${attendReward ? ` <span style="color:#9ccc65;font-weight:700">${escapeHtml(attendReward)}</span>` : ''}`
         : '<span style="color:#ffb266">⏳ 未签到</span>';
     const spinInfo = spinCellHtml(GM_getValue(SPINWHEEL_NEXT_KEY, 0), GM_getValue(SPINWHEEL_LAST_REWARD_KEY, '未知'));
-    return `<div>${spinInfo}</div><div style="margin-top:4px;color:#a89680;font-size:11px">📅 签到：${attendStatus}</div>`;
+    const xmasReward = GM_getValue(XMAS_LAST_REWARD_KEY, '');
+    const xmasStatus = !xmasInSeason()
+        ? '<span style="color:#7a6a5a">— 未开放</span>'
+        : (xmasDone()
+            ? `<span style="color:#9ccc65">✅ 已领</span>${xmasReward ? ` <span style="color:#9ccc65;font-weight:700">${escapeHtml(xmasReward.slice(0, 60))}</span>` : ''}`
+            : '<span style="color:#ffb266">⏳ 未领</span>');
+    return `<div>${spinInfo}</div>`
+        + `<div style="margin-top:4px;color:#a89680;font-size:11px">📅 签到：${attendStatus}</div>`
+        + `<div style="margin-top:4px;color:#a89680;font-size:11px">🎄 圣诞礼物：${xmasStatus}</div>`;
 };
 const dirtybytesCellHtml = st => {
     const isClaimed = st.status === 'claimed' || st.status === 'already';
@@ -3611,7 +3726,9 @@ const CELL_RENDERERS = {
 function actionHtmlFor(host, st, isPromoted) {
     let html;
     if (host === '0dayfiles.net') {
-        html = `<a href="https://0dayfiles.net/attendance#pt-claim" target="_blank">📅 签到</a> · <a href="https://0dayfiles.net/spin-wheel#pt-claim" target="_blank">🎡 转盘</a>`;
+        const xmasLink = xmasInSeason()
+            ? ` · <a href="${buildClaimUrl('0dayfiles.net', 'xmas')}" target="_blank">🎄 圣诞礼物</a>` : '';
+        html = `<a href="https://0dayfiles.net/attendance#pt-claim" target="_blank">📅 签到</a> · <a href="https://0dayfiles.net/spin-wheel#pt-claim" target="_blank">🎡 转盘</a>${xmasLink}`;
     } else if (host === 'dirtybytes.net') {
         html = `<a href="${DIRTYBYTES_ORIGIN}/" target="_blank">打开</a>`;
     } else if (host === 'yu-scene.net') {
@@ -3894,11 +4011,11 @@ async function runClaim() {
         return closeSelf();
     }
     if (HOST === '0dayfiles.net') {
-        const r = location.pathname === '/attendance'
-            ? await claimOn0DayFilesAttendance()
-            : await claimOn0DayFilesSpinWheel();
-        setSiteStatus(HOST, r);
-        return closeSelf();
+        const path = location.pathname;
+        const r = path.includes('/holidays/christmas')
+            ? await claimOn0DayFilesXmas()
+            : (path === '/attendance' ? await claimOn0DayFilesAttendance() : await claimOn0DayFilesSpinWheel());
+        return finishClaim(r);
     }
     if (HOST === 'yu-scene.net') {
         if (isOnEventPage()) {
