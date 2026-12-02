@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.22
+// @version      11.0.23
 // @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板；借鉴 PT-depiler 架构加入统一响应诊断（CF/登录契约/HTTP 码/SSL 不兼容）和 UI 诊断码；新增每日首次打开自动执行「重置今日→扫描全部→串行领取」流水线；🎁 悬浮球可拖动并记住位置
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
@@ -70,11 +70,11 @@
 // @match        https://v3x.club/*
 // @match        https://shadow.vip3ra.org/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.22
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.22
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.22
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.22
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.22
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.23
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.23
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.23
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.23
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.23
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -86,7 +86,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.22
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.23
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -271,6 +271,10 @@ const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       XMAS_LAST_REWARD_KEY          = 'pt_0df_xmas_last_reward',
       XMAS_ATTEMPT_KEY              = 'pt_0df_xmas_last_attempt',
       XMAS_PENDING_SESSION          = 'pt_0df_xmas_pending',
+      RETRO_ADVENT_LAST_DATE_KEY    = 'pt_retro_advent_last_date',
+      RETRO_ADVENT_LAST_REWARD_KEY  = 'pt_retro_advent_last_reward',
+      RETRO_ADVENT_ATTEMPT_KEY      = 'pt_retro_advent_last_attempt',
+      RETRO_ADVENT_PENDING_SESSION  = 'pt_retro_advent_pending',
       YUSCENE_SPIN_NEXT_KEY   = 'pt_yuscene_spin_next_v1',
       MYFUNZONE_SPIN_NEXT_KEY = 'pt_myfunzone_spin_next_v1',
       SPINWHEEL_NEXT_KEY      = 'pt_spinwheel_next_v1',
@@ -1060,6 +1064,130 @@ function extractRetroToonReward() {
     if (r.reward) return r.reward;
     const tags = document.querySelectorAll('.att-cal-claimed-tag');
     return tags.length ? cleanRetroTag(tags[tags.length - 1].textContent) : '';
+}
+
+// ---- RetroToon /advent.php 圣诞日历（按 2026-12-02 真实 DOM 适配）----
+// 门结构：
+//   <div class="adv-door adv-door--missed"><div class="adv-num">1</div><div class="adv-sub">missed</div></div>
+//   <div class="adv-door adv-door--opened"><div class="adv-num">2</div><div class="adv-icon">🎁</div><div>+10 FL</div></div>
+// 日历按 Asia/Shanghai 午夜开门；先领 /attendance.php 每日签到，再进这里领当日礼物。
+const RETRO_ADVENT_PATH = '/advent.php';
+const retroAdventToday = () => getSiteToday('retrotoon.world');
+const retroAdventDay = () => Number(retroAdventToday().split('-')[2]) || 0;
+const retroAdventInSeason = () => {
+    const p = retroAdventToday().split('-').map(Number);
+    return p[1] === 12 && p[2] >= 1 && p[2] <= 25;
+};
+const retroAdventDone = () => GM_getValue(RETRO_ADVENT_LAST_DATE_KEY, '') === retroAdventToday();
+function findRetroAdventDoor(day = retroAdventDay()) {
+    const doors = [...document.querySelectorAll('.adv-door')];
+    return doors.find(d => {
+        const num = d.querySelector('.adv-num');
+        return num && Number(num.textContent.trim()) === day;
+    }) || document.querySelector('.adv-door--today') || null;
+}
+function retroAdventState(door) {
+    if (!door) return 'none';
+    if (door.classList.contains('adv-door--opened')) return 'opened';
+    if (door.classList.contains('adv-door--missed')) return 'missed';
+    if (door.classList.contains('adv-door--locked')) return 'locked';
+    return 'openable';
+}
+function retroAdventReward(door) {
+    if (!door) return '';
+    const parts = [...door.querySelectorAll('.adv-sub, .adv-reward, .adv-prize, div')]
+        .filter(el => !el.classList.contains('adv-num') && !el.classList.contains('adv-icon'))
+        .map(el => (el.textContent || '').replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+    const text = parts.join(' ');
+    const m = text.match(/(\d+(?:\.\d+)?)\s*(FL|GB|TB|pts?|points?|tokens?|积分|金币)/i);
+    if (m) return `${m[1]} ${m[2]}`;
+    const clean = parts.filter(t => !/^(missed|locked|opened|closed|today)$/i.test(t)
+        && !/opened today|next one opens|midnight/i.test(t)).slice(0, 2).join(' ');
+    return clean && clean.length <= 40 ? clean : '';
+}
+const retroAdventBannerConfirms = () => /you\s+opened\s+today'?s\s+door|today'?s\s+door\s+(?:is\s+)?open|door\s+opened/i.test(document.body?.innerText || '');
+function findRetroAdventAction(door) {
+    if (!door) return null;
+    const selectors = [
+        'form button[type="submit"], form input[type="submit"], form button',
+        'button:not([disabled]), input[type="submit"]:not([disabled])',
+        'a[href]',
+    ];
+    for (const sel of selectors) {
+        for (const el of door.querySelectorAll(sel)) {
+            if (el.disabled || el.closest('.adv-num')) continue;
+            if (el.tagName === 'A') {
+                const href = (el.getAttribute('href') || '').trim();
+                if (!href || href === '#') continue;
+            }
+            return el;
+        }
+    }
+    // 有些实现把 onclick / data-day 直接挂在门上
+    if (door.hasAttribute('onclick') || door.hasAttribute('data-action')
+        || door.hasAttribute('data-day') || door.getAttribute('role') === 'button') return door;
+    return null;
+}
+async function claimOnRetroToonAdvent() {
+    const nav = ensurePath(RETRO_ADVENT_PATH, RETRO_ADVENT_PATH, { hash: CLAIM_HASH });
+    if (nav) return nav;
+    if (!retroAdventInSeason()) return { status: 'notopen', message: '圣诞日历未开放（12 月 1–25 日）' };
+
+    const today = retroAdventToday(), day = retroAdventDay();
+    let pending = '';
+    try {
+        pending = sessionStorage.getItem(RETRO_ADVENT_PENDING_SESSION) || '';
+        sessionStorage.removeItem(RETRO_ADVENT_PENDING_SESSION);
+    } catch (e) {}
+    await waitFor(() => !!document.querySelector('.adv-door') || retroAdventBannerConfirms(), 12000, 200);
+
+    const door = findRetroAdventDoor(day);
+    const state = retroAdventState(door);
+    const reward = retroAdventReward(door);
+    if (state === 'opened' || retroAdventBannerConfirms()) {
+        GM_setValue(RETRO_ADVENT_LAST_DATE_KEY, today);
+        GM_setValue(RETRO_ADVENT_LAST_REWARD_KEY, reward || `第 ${day} 天礼物`);
+        GM_setValue(RETRO_ADVENT_ATTEMPT_KEY, Date.now());
+        return {
+            status: pending ? 'claimed' : 'already',
+            message: `圣诞日历：${pending ? '已领取' : '今日已领取'} ${reward || `第 ${day} 天礼物`}`,
+        };
+    }
+    if (state === 'missed') {
+        GM_setValue(RETRO_ADVENT_ATTEMPT_KEY, Date.now());
+        return { status: 'notopen', message: `圣诞日历：第 ${day} 天已错过（missed）` };
+    }
+    if (retroAdventDone()) {
+        return { status: 'already', message: `圣诞日历：今日已领取 ${GM_getValue(RETRO_ADVENT_LAST_REWARD_KEY, '') || `第 ${day} 天礼物`}` };
+    }
+    if (pending) {
+        GM_setValue(RETRO_ADVENT_ATTEMPT_KEY, Date.now());
+        return { status: 'failed', message: `圣诞日历：提交后未确认（第 ${day} 天门状态 ${state}）` };
+    }
+    if (!door) return { status: 'skip', message: `圣诞日历：未找到第 ${day} 天的门` };
+    const action = findRetroAdventAction(door);
+    if (!action) {
+        if (state === 'locked') {
+            GM_setValue(RETRO_ADVENT_ATTEMPT_KEY, Date.now());
+            return { status: 'notopen', message: `圣诞日历：第 ${day} 天的门尚未开放` };
+        }
+        return { status: 'failed', message: `圣诞日历：第 ${day} 天的门未找到领取控件（class="${door.className || ''}"）` };
+    }
+    try {
+        sessionStorage.setItem(RETRO_ADVENT_PENDING_SESSION, `${day}|${Date.now()}`);
+        const form = action.closest('form') || door.querySelector('form');
+        if (form && /^(BUTTON|INPUT)$/.test(action.tagName) && typeof form.requestSubmit === 'function') {
+            form.requestSubmit(action);
+        } else {
+            action.click();
+        }
+    } catch (e) {
+        try { sessionStorage.removeItem(RETRO_ADVENT_PENDING_SESSION); } catch (e2) {}
+        return { status: 'failed', message: `圣诞日历领取失败：${e.message || e}` };
+    }
+    GM_setValue(RETRO_ADVENT_ATTEMPT_KEY, Date.now());
+    return { status: 'navigating', message: `正在打开第 ${day} 天的圣诞礼物...` };
 }
 
 // 短冷却：仅挡住「点击 → POST 回执渲染」这一瞬间的重复提交，60 秒后允许自愈重试。
@@ -2222,6 +2350,9 @@ const buildClaimUrl = (host, mode = 'claim') => {
         if (mode === 'xmas') return `https://0dayfiles.net${XMAS_ADVENT_PATH}${hash}`;
         return `https://0dayfiles.net/${attendanceDone() ? 'spin-wheel' : 'attendance'}${hash}`;
     }
+    if (host === 'retrotoon.world' && mode === 'advent') {
+        return `https://retrotoon.world${RETRO_ADVENT_PATH}${hash}`;
+    }
     const cfg = ALL_KNOWN_SITES[host];
     const handler = (cfg && cfg.handler) || 'unit3d';
     let path = (cfg && cfg.rewardPath) || '/';
@@ -2591,6 +2722,8 @@ const claimOnSeedCore = guardLogin(async () => {
 });
 
 const claimOnRetroToon = guardLogin(async () => {
+    // 同一站点两个活动：签到在 /attendance.php，圣诞日历在 /advent.php。
+    if (location.pathname.includes('advent.php')) return claimOnRetroToonAdvent();
     // 双保险：buildClaimUrl 已直接开在 /attendance.php；这里保证任何入口都落在签到页。
     // 保留 #pt-claim，让 POST 回执页仍被识别为脚本打开的领取 tab。
     const nav = ensurePath('attendance.php', '/attendance.php', { hash: CLAIM_HASH });
@@ -2604,6 +2737,13 @@ const claimOnRetroToon = guardLogin(async () => {
     const claimBtn = findRetroToonClaimButton();
     if (!claimBtn) {
         const r = retroToonTodayClaimed();
+        // 签到已完成后接着领圣诞日历：同一标签页顺序跳转，绝不与签到并发抢状态。
+        if (retroAdventInSeason() && !retroAdventDone()) {
+            log('[RetroToon] 签到已完成，前往圣诞日历领取当日礼物');
+            setSiteStatus('retrotoon.world', { status: 'pending', message: '签到完成，前往圣诞日历...' });
+            location.href = location.origin + RETRO_ADVENT_PATH + CLAIM_HASH;
+            return { status: 'navigating' };
+        }
         return { status: 'already', message: r.reward || extractRetroToonReward() || '今日已领取' };
     }
 
@@ -3176,6 +3316,11 @@ function checkDailyReset() {
             sessionStorage.removeItem(XMAS_PENDING_SESSION);
         } catch (e) {}
     }
+    if (HOST === 'retrotoon.world') {
+        GM_deleteValue(RETRO_ADVENT_LAST_DATE_KEY);
+        GM_deleteValue(RETRO_ADVENT_LAST_REWARD_KEY);
+        try { sessionStorage.removeItem(RETRO_ADVENT_PENDING_SESSION); } catch (e) {}
+    }
     if (HOST === 'myfunzone.org') GM_deleteValue(MYFUNZONE_SPIN_NEXT_KEY);
     if (HOST === 'filelist.io') GM_deleteValue(FILELIST_SPIN_NEXT_KEY);
     clearCollectedRewards(HOST);
@@ -3203,6 +3348,7 @@ const RESET_GLOBAL_KEYS = [
     CZ_BALANCE_KEY, SEEDCORE_BUBBLE_BEFORE, SEEDCORE_DATE_BEFORE, DC_POINTS_KEY,
     ATTENDANCE_LAST_CONFIRMED_KEY, ATTENDANCE_LAST_ATTEMPT_KEY, ATTENDANCE_LAST_REWARD_KEY,
     XMAS_LAST_DATE_KEY, XMAS_LAST_REWARD_KEY, XMAS_ATTEMPT_KEY,
+    RETRO_ADVENT_LAST_DATE_KEY, RETRO_ADVENT_LAST_REWARD_KEY, RETRO_ADVENT_ATTEMPT_KEY,
     AUTO_SCAN_TIME_KEY, TASK_LOCK_KEY,
     MYFUNZONE_SPIN_NEXT_KEY, PUMPKIN_LAST_CLAIM_KEY, PUMPKIN_LAST_REWARD_KEY,
     PUMPKIN_ATTEMPT_KEY,   // 活动是否已下线（PUMPKIN_RETIRED_KEY）属于事实，不随"重置今日状态"复活
@@ -3224,6 +3370,7 @@ function resetAllStatuses() {
         sessionStorage.removeItem(SEEDCORE_BUBBLE_BEFORE);
         sessionStorage.removeItem('pt_0df_attendance_reward');
         sessionStorage.removeItem(XMAS_PENDING_SESSION);
+        sessionStorage.removeItem(RETRO_ADVENT_PENDING_SESSION);
         clearCollectedRewards(HOST);
     } catch (e) {}
     refreshUI();
@@ -3248,6 +3395,7 @@ function clearHostCache(host) {
         'myfunzone.org': { keys: ['pt_myfunzone_spin_next_v1'] },
         '0dayfiles.net': { keys: ['pt_spinwheel_next_v1', 'pt_spinwheel_last_reward_v1', 'pt_0df_attendance_last_confirmed', 'pt_0df_attendance_last_attempt', 'pt_0df_attendance_last_reward', 'pt_0df_xmas_last_date', 'pt_0df_xmas_last_reward', 'pt_0df_xmas_last_attempt'] },
         'filelist.io': { keys: ['pt_filelist_spin_next_v1', 'pt_filelist_last_reward_v1'] },
+        'retrotoon.world': { keys: ['pt_retro_advent_last_date', 'pt_retro_advent_last_reward', 'pt_retro_advent_last_attempt'] },
         'czteam.me': { keys: ['pt_cz_balance_before'] },
         'seedcore.net': { keys: ['pt_seedcore_bubble_before', 'pt_seedcore_date_before'] },
         'digitalcore.club': { keys: ['pt_dc_points'] },
@@ -3397,6 +3545,21 @@ async function runPumpkinTab(host, { active = false, waitMs = 20000 } = {}) {
     return true;
 }
 
+// RetroToon 签到会在同一标签页里顺序跳到 /advent.php；这里给未触发串联的情况兜底。
+async function runRetroAdventTab({ active = false, waitMs = 30000 } = {}) {
+    if (!retroAdventInSeason() || retroAdventDone()) return false;
+    const key = 'retrotoon.world#advent';
+    closeTab(key);
+    openTabQ(key, buildClaimUrl('retrotoon.world', 'advent'), active);
+    const start = Date.now();
+    await waitFor(() => {
+        const st = getSiteStatus('retrotoon.world');
+        return (isSettled(st) && st.ts > start) || Date.now() - start > waitMs;
+    }, waitMs, 500);
+    closeTab(key);
+    return true;
+}
+
 async function startAutoScan(isAuto = false) {
     if (isAutoScanRunning || isSequentialRunning) return;
     const allTargets = getScanTargets(HOST).slice(0, AUTO_SCAN_CFG.maxPerRun);
@@ -3464,6 +3627,10 @@ async function startAutoScan(isAuto = false) {
                 continue;
             }
             await withTab(host, buildClaimUrl(host), SEQUENTIAL_TIMEOUT);
+            if (host === 'retrotoon.world') {
+                await sleep(SEQUENTIAL_GAP);
+                await runRetroAdventTab({ active: false });
+            }
             if (i < claimTargets.length - 1) await sleep(AUTO_SCAN_CFG.intervalBetween);
         }
         // 扫描结束后统一提醒所有未登录站点，而不是只在单个站点状态里显示
@@ -3519,6 +3686,15 @@ async function runSequential(hosts, { taskName, activeTab, pendingMessage, state
                 }
                 await runPumpkinTab(host, { active: activeTab });
             }
+            if (host === 'retrotoon.world') {
+                await sleep(SEQUENTIAL_GAP);
+                const rtSt = getSiteStatus(host);
+                if (['maintenance', 'auth', 'ssl'].includes(rtSt.status)) {
+                    log(`[Sequential] ${host} 状态为 ${rtSt.status}，跳过圣诞日历`);
+                    continue;
+                }
+                await runRetroAdventTab({ active: activeTab });
+            }
             if (i < hosts.length - 1) await sleep(SEQUENTIAL_GAP);
         }
     } finally {
@@ -3532,6 +3708,7 @@ async function runSequential(hosts, { taskName, activeTab, pendingMessage, state
 function pickWorkHosts() {
     return Object.keys(getActiveSites()).filter(h => {
         if (h === '0dayfiles.net') return has0DayFilesTask();
+        if (h === 'retrotoon.world') return needsRecheck(h) || (retroAdventInSeason() && !retroAdventDone());
         if (h === 'dirtybytes.net') return true;
         if (h === 'yu-scene.net') return hasYusceneTask();
         if (h === 'filelist.io') return hasFilelistTask();
@@ -3793,6 +3970,9 @@ function retryHost(host) {
     if (host === 'yu-scene.net' && pumpkinRetryable()) {
         openTabQ(host + '#pumpkin', buildClaimUrl(host, 'pumpkin'));
     }
+    if (host === 'retrotoon.world' && retroAdventInSeason() && !retroAdventDone()) {
+        openTabQ(host + '#advent', buildClaimUrl(host, 'advent'));
+    }
     waitFor(() => {
         const st = getSiteStatus(host);
         return (isSettled(st) && st.ts > started) || Date.now() - started >= HOST_BUSY_TTL;
@@ -3970,6 +4150,20 @@ const zerofilesCellHtml = () => {
         + `<div style="margin-top:4px;color:#a89680;font-size:11px">📅 签到：${attendStatus}</div>`
         + `<div style="margin-top:4px;color:#a89680;font-size:11px">🎄 圣诞礼物：${xmasStatus}</div>`;
 };
+const retrotoonCellHtml = st => {
+    const done = ['claimed', 'already'].includes(st.status);
+    const attend = done
+        ? '<span style="color:#9ccc65">✅ 今日签到已完成</span>'
+        : `<span style="color:#ffb266">${escapeHtml(STATUS_LABELS[st.status] || st.status)}</span>`;
+    const reward = GM_getValue(RETRO_ADVENT_LAST_REWARD_KEY, '');
+    const adv = !retroAdventInSeason()
+        ? '<span style="color:#7a6a5a">— 未开放</span>'
+        : (retroAdventDone()
+            ? `<span style="color:#9ccc65">✅ 已领</span>${reward ? ` <span style="color:#9ccc65;font-weight:700">${escapeHtml(reward)}</span>` : ''}`
+            : '<span style="color:#ffb266">⏳ 未领</span>');
+    return `<div>📅 签到：${attend} · ${escOrDash(st.message)}</div>`
+        + `<div style="margin-top:4px;color:#a89680;font-size:11px">🎄 圣诞日历：${adv}</div>`;
+};
 const dirtybytesCellHtml = st => {
     const isClaimed = st.status === 'claimed' || st.status === 'already';
     const detail = st.message ? escapeHtml(st.message) : '';
@@ -3981,6 +4175,7 @@ const dirtybytesCellHtml = st => {
 };
 const CELL_RENDERERS = {
     '0dayfiles.net': zerofilesCellHtml,
+    'retrotoon.world': retrotoonCellHtml,
     'dirtybytes.net': dirtybytesCellHtml,
     'yu-scene.net': yusceneCellHtml,
     'filelist.io': filelistCellHtml,
@@ -3992,6 +4187,10 @@ function actionHtmlFor(host, st, isPromoted) {
         const xmasLink = xmasInSeason()
             ? ` · <a href="${buildClaimUrl('0dayfiles.net', 'xmas')}" target="_blank">🎄 圣诞礼物</a>` : '';
         html = `<a href="https://0dayfiles.net/attendance#pt-claim" target="_blank">📅 签到</a> · <a href="https://0dayfiles.net/spin-wheel#pt-claim" target="_blank">🎡 转盘</a>${xmasLink}`;
+    } else if (host === 'retrotoon.world') {
+        const advLink = retroAdventInSeason()
+            ? ` · <a href="${buildClaimUrl(host, 'advent')}" target="_blank">🎄 圣诞日历</a>` : '';
+        html = `<a href="${buildClaimUrl(host)}" target="_blank">📅 签到</a>${advLink} · <a href="#" data-retry="${host}">重试</a>`;
     } else if (host === 'dirtybytes.net') {
         html = `<a href="${DIRTYBYTES_ORIGIN}/" target="_blank">打开</a>`;
     } else if (host === 'yu-scene.net') {
@@ -4294,6 +4493,10 @@ async function runClaim() {
             ? await claimOn0DayFilesXmas()
             : (path === '/attendance' ? await claimOn0DayFilesAttendance() : await claimOn0DayFilesSpinWheel());
         return finishClaim(r);
+    }
+    if (HOST === 'retrotoon.world') {
+        // 签到与圣诞日历共用 host 状态：handler 内部按当前路径分派，并保证先签到后日历。
+        return finishClaim(await claimOnRetroToon());
     }
     if (HOST === 'yu-scene.net') {
         if (isOnEventPage()) {

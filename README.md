@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.22-blue)
+![version](https://img.shields.io/badge/version-11.0.23-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -224,6 +224,12 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.23
+- 新增 `retrotoon.world` 圣诞日历（`/advent.php`）当日礼物领取：按 Asia/Shanghai 日期匹配 `.adv-door` 的 `.adv-num`，识别 `adv-door--opened`（已领并解析 `+10 FL` 等奖励）、`adv-door--missed`（错过）、锁定/可领取门
+- 严格串行：同一标签页先完成 `/attendance.php` 每日签到，再自动跳转 `/advent.php` 领取当日礼物；签到已完成时仍会继续尝试日历，不会并发抢同一站点状态
+- 跨 POST 回跳用 sessionStorage 标记确认领取结果，按站点日期做当日幂等；12 月 1–25 日才调度，面板增加圣诞日历状态行与直达链接
+- CDN 资源版本号同步为 `?v=11.0.23`
 
 ### 11.0.22
 - 借鉴 PT-depiler 的收敛架构：新增统一响应诊断 `diagnoseResponse()`，按「CF 拦截 → noLoginAssert 登录契约 → HTTP 状态码 → 正文」单点分派；`pt-core.js` 集中实现 `isCloudflareBlocked()`（cf-mitigated、521/522/523、403 关键字、挑战页）并保留原始响应头供诊断读取
