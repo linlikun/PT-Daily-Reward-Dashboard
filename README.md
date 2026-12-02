@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.25-blue)
+![version](https://img.shields.io/badge/version-11.0.26-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -225,6 +225,10 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.26
+- 修复面板 HTML 资源加载失败导致 🎁 悬浮球完全不显示：jsDelivr 会把 `dist/dashboard.html` 301 跳转到 raw.githubusercontent.com（国内常被阻断），备用源 unpkg 又返回 404；改用 `dist/dashboard.tpl`，并在主脚本内联同款模板作为兜底，CDN 异常时也能正常渲染面板
+- CDN 资源版本号同步为 `?v=11.0.26`
 
 ### 11.0.25
 - 修复 jsDelivr `@main` 资源缓存滞后导致新增站点 `aftershock.hu` 不显示 🎁 面板：`SITE_OVERRIDES` 本地兜底站点配置与 `Europe/Budapest` 时区，主脚本更新后立即可用，不必等 `sites.json` / `timezone.json` 刷新

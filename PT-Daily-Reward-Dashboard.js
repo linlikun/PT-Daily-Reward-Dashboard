@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.25
+// @version      11.0.26
 // @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板；借鉴 PT-depiler 架构加入统一响应诊断（CF/登录契约/HTTP 码/SSL 不兼容）和 UI 诊断码；新增每日首次打开自动执行「重置今日→扫描全部→串行领取」流水线；🎁 悬浮球可拖动并记住位置
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
@@ -72,11 +72,11 @@
 // @match        https://aftershock.hu/*
 // @match        https://www.aftershock.hu/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.25
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.25
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.25
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.25
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.25
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.26
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.26
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.26
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.26
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.26
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -88,7 +88,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.25
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.26
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -150,7 +150,7 @@ const resText = name => {
 
     // 优化 3：CDN 备用源兜底
     if (!t) {
-        const paths = { pt_css: 'dashboard.css', pt_html: 'dashboard.html', pt_sites: 'sites.json', pt_inactive: 'inactive.json', pt_timezone: 'timezone.json' };
+        const paths = { pt_css: 'dashboard.css', pt_html: 'dashboard.tpl', pt_sites: 'sites.json', pt_inactive: 'inactive.json', pt_timezone: 'timezone.json' };
         const file = paths[name];
         if (file) {
             const urls = [
@@ -220,8 +220,45 @@ const KNOWN_INACTIVE  = resJson('pt_inactive', {});
 for (const [h, cfg] of Object.entries(SITE_OVERRIDES)) if (cfg === null) delete KNOWN_INACTIVE[h];
 const SITE_TIMEZONE   = { ...resJson('pt_timezone', {}), ...SITE_TIMEZONE_OVERRIDES };
 const ALL_KNOWN_SITES = { ...SITES, ...KNOWN_INACTIVE };
+// 面板模板内联兜底：jsDelivr 会把 *.html 301 跳转到 raw.githubusercontent.com，
+// 国内网络下 raw 常被阻断，@resource 拿不到内容就会导致整个悬浮球消失。
+// 这里保留一份与 dist/dashboard.tpl 相同的模板，任何 CDN 异常都能正常渲染。
+const INLINE_PANEL_HTML = `<div class="pt-header" id="pt-header">
+    <span class="pt-title"><span class="pt-title-icon">🎁</span>PT外站 每日奖励面板</span>
+    <label class="autoscan-toggle" title="距上次扫描超过 1 小时时自动执行两阶段扫描">
+        <input type="checkbox" id="pt-toggle-autoscan" {{AUTOSCAN_CHECKED}}>
+        <span>每日自动扫描</span>
+    </label>
+    <label class="autoscan-toggle" title="每天首次打开受控站点自动执行：重置今日 → 扫描全部 → 串行领取">
+        <input type="checkbox" id="pt-toggle-pipeline" {{PIPELINE_CHECKED}}>
+        <span>每日自动流水线</span>
+    </label>
+    <span class="pt-sub" title="当前站点的本地日期（按 IANA 时区）">{{TODAY}}</span>
+    <button class="pt-toggle" id="pt-toggle">{{TOGGLE_ARROW}}</button>
+</div>
+<div class="pt-body">
+    <div class="controls">
+        <button class="primary" id="pt-btn-pipeline">🤖 一键流水线</button>
+        <button class="primary" id="pt-btn-seq">▶ 串行领取全部</button>
+        <button id="pt-btn-parallel">⚡ 并行领取全部</button>
+        <button class="info" id="pt-btn-scan">🔍 立即扫描全部</button>
+        <button class="danger" id="pt-btn-reset">↺ 重置今日</button>
+        <button class="info" id="pt-btn-log">📋 导出日志</button>
+        <button class="danger" id="pt-btn-clearlog">🗑️ 清空日志</button>
+    </div>
+    <div class="progress-bar"><div id="pt-progress"></div></div>
+    <div class="summary" id="pt-summary">加载中...</div>
+    <h2 class="section-title">活跃站点 <span class="badge" id="pt-active-badge"></span></h2>
+    <table>
+        <colgroup><col style="width:24%"><col style="width:18%"><col style="width:44%"><col style="width:14%"></colgroup>
+        <thead><tr><th>站点</th><th>状态</th><th>礼物 / 消息</th><th>操作</th></tr></thead>
+        <tbody id="pt-tbody"></tbody>
+    </table>
+    <div class="diag-legend" id="pt-diag-legend"></div>
+    <div id="pt-inactive"></div>
+</div>`;
 const panelCss  = () => resText('pt_css');
-const panelHtml = () => resText('pt_html');
+const panelHtml = () => resText('pt_html') || INLINE_PANEL_HTML;
 
 if (!Object.keys(SITES).length) {
     console.error(LOG, '[Res] sites.json 未加载，脚本停止');
