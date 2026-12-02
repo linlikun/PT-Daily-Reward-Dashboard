@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.26
+// @version      11.0.27
 // @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板；借鉴 PT-depiler 架构加入统一响应诊断（CF/登录契约/HTTP 码/SSL 不兼容）和 UI 诊断码；新增每日首次打开自动执行「重置今日→扫描全部→串行领取」流水线；🎁 悬浮球可拖动并记住位置
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
@@ -72,11 +72,11 @@
 // @match        https://aftershock.hu/*
 // @match        https://www.aftershock.hu/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.26
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.26
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.26
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.26
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.26
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.27
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.27
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.27
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.27
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.27
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -88,7 +88,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.26
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.27
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -1248,6 +1248,8 @@ async function claimOnRetroToonAdvent() {
 //     <input type="hidden" name="advent_day" value="2">
 //     <button type="submit">2.</button>
 //   </form>
+// 领取后当天门被替换成：
+//   <img alt="Kinyitott 2. nap" title="Jutalmad: 2.67 GB feltöltés és 1035 bónuszpontot kapott.">
 // 站点按 Europe/Budapest 午夜开门；当天门按钮标红，其余为橙色。
 const AFTERSHOCK_ADVENT_PATH = '/aven.php';
 const aftershockAdventToday = () => getSiteToday('aftershock.hu');
@@ -1273,15 +1275,43 @@ function findAftershockAdventForm(day = aftershockAdventDay()) {
         return !a && btn && new RegExp(`^\\s*${day}\\.\\s*$`).test(btn.textContent || btn.value || '');
     }) || null;
 }
+// 已开门的门会被替换成 <img alt="Kinyitott N. nap" title="Jutalmad: ...">，
+// 这是站点最可靠的成功回执（不再依赖按钮样式变化或短暂提示文字）。
+function findAftershockOpenedDoor(day = aftershockAdventDay()) {
+    const imgs = [...document.querySelectorAll('img[alt], img[title]')];
+    const opened = imgs.filter(img => /kinyitott/i.test(img.getAttribute('alt') || ''));
+    return opened.find(img => new RegExp(`(^|\\s)${day}\\s*\\.`).test(img.getAttribute('alt') || '')) || null;
+}
+function aftershockAdventRewardText(day = aftershockAdventDay()) {
+    const img = findAftershockOpenedDoor(day);
+    if (!img) return '';
+    const raw = (img.getAttribute('title') || '').replace(/^\s*Jutalmad:\s*/i, '').replace(/\s+/g, ' ').trim();
+    if (!raw) return `第 ${day} 天礼物`;
+    // 匈牙利语 → 中文：2.67 GB feltöltés és 1035 bónuszpontot kapott.
+    const zh = raw
+        .replace(/(\d+(?:[.,]\d+)?)\s*GB\s*feltöltés/gi, '$1 GB 上传')
+        .replace(/(\d+(?:[.,]\d+)?)\s*MB\s*feltöltés/gi, '$1 MB 上传')
+        .replace(/(\d+)\s*bónuszpont(?:ot|ok)?/gi, '$1 奖励积分')
+        .replace(/(\d+)\s*(?:pontot|pontok|pont)/gi, '$1 积分')
+        .replace(/kapott\.?/gi, '')
+        .replace(/\s*és\s*/gi, ' + ')
+        .replace(/\s+/g, ' ')
+        .replace(/[.,]\s*$/, '')
+        .trim();
+    return zh ? `${zh}（${raw}）` : raw;
+}
 function aftershockAdventMessage(scope = document) {
     const body = scope === document ? document.body : scope;
     if (!body) return '';
-    const nodes = [...body.querySelectorAll('.error, .success, .message, .msg, .alert, b, strong')];
-    const texts = nodes.map(n => (n.innerText || n.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const nodes = [...body.querySelectorAll('.error, .success, .message, .msg, .alert, b, strong, img[title], img[alt]')];
+    const texts = nodes.map(n => {
+        const attr = n.getAttribute && (n.getAttribute('title') || n.getAttribute('alt'));
+        return (attr || n.innerText || n.textContent || '').replace(/\s+/g, ' ').trim();
+    }).filter(Boolean);
     const all = texts.length ? texts.join(' | ') : (body.innerText || body.textContent || '').replace(/\s+/g, ' ');
-    // 匈牙利语成功/重复领取提示：Gratulálok / Nyertél / Kaptál / Megnyitottad / Már megnyitottad ...
-    const m = all.match(/[^|]{0,120}(?:gratul[aá]l|nyert[eé]l|kapt[aá]l|megnyitottad|sikeresen|jutalmat|nyerem[eé]nyt|m[aá]r ig[eé]nyelt[eé]d)[^|]{0,120}/i);
-    return m ? m[0].trim().slice(0, 160) : '';
+    // 匈牙利语成功/重复领取提示：Gratulálok / Nyertél / Kaptál / Megnyitottad / Jutalmad ...
+    const m = all.match(/[^|]{0,160}(?:gratul[aá]l|nyert[eé]l|kapt[aá]l|megnyitottad|sikeresen|jutalmad|jutalmat|nyerem[eé]nyt|m[aá]r ig[eé]nyelt[eé]d)[^|]{0,160}/i);
+    return m ? m[0].trim().slice(0, 200) : '';
 }
 const claimOnAftershockAdvent = guardLogin(async () => {
     const nav = ensurePath(AFTERSHOCK_ADVENT_PATH, AFTERSHOCK_ADVENT_PATH, { hash: CLAIM_HASH });
@@ -1295,20 +1325,23 @@ const claimOnAftershockAdvent = guardLogin(async () => {
         sessionStorage.removeItem(AFTERSHOCK_ADVENT_PENDING_SESSION);
     } catch (e) {}
     const beforeHash = pending.split('|')[2] || '';
-    await waitFor(() => !!findAftershockAdventForm(day) || !!aftershockAdventMessage(), 12000, 200);
+    await waitFor(() => !!findAftershockAdventForm(day) || !!findAftershockOpenedDoor(day) || !!aftershockAdventMessage(), 12000, 200);
 
     const form = findAftershockAdventForm(day);
+    const opened = !!findAftershockOpenedDoor(day);
+    const rewardText = aftershockAdventRewardText(day);
     const message = aftershockAdventMessage();
     const btn = form && form.querySelector('button[type="submit"], input[type="submit"]');
     // 按钮样式/文案被站点改写（例如当天门由红变绿）也算领取成功。
     const changed = !!(pending && beforeHash && btn && aftershockHash(btn.outerHTML) !== beforeHash);
-    if (message || changed || (!form && pending)) {
+    if (opened || message || changed || (!form && pending)) {
+        const shown = rewardText || message || `第 ${day} 天礼物`;
         GM_setValue(AFTERSHOCK_ADVENT_LAST_DATE_KEY, today);
-        GM_setValue(AFTERSHOCK_ADVENT_LAST_REWARD_KEY, message || `第 ${day} 天礼物`);
+        GM_setValue(AFTERSHOCK_ADVENT_LAST_REWARD_KEY, shown);
         GM_setValue(AFTERSHOCK_ADVENT_ATTEMPT_KEY, Date.now());
         return {
             status: pending ? 'claimed' : 'already',
-            message: `圣诞日历：${pending ? '已领取' : '今日已领取'} ${message || `第 ${day} 天礼物`}`,
+            message: `圣诞日历：${pending ? '已领取' : '今日已领取'} ${shown}`,
         };
     }
     if (aftershockAdventDone()) {

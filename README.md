@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.26-blue)
+![version](https://img.shields.io/badge/version-11.0.27-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -225,6 +225,10 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.27
+- Aftershock 圣诞日历：按真实回执 `<img alt="Kinyitott N. nap" title="Jutalmad: ...">` 确认领取并把匈牙利语奖励翻译成中文展示，例如 `2.67 GB feltöltés és 1035 bónuszpontot kapott.` → `2.67 GB 上传 + 1035 奖励积分`；已开门的门不再等待 12 秒超时
+- CDN 资源版本号同步为 `?v=11.0.27`
 
 ### 11.0.26
 - 修复面板 HTML 资源加载失败导致 🎁 悬浮球完全不显示：jsDelivr 会把 `dist/dashboard.html` 301 跳转到 raw.githubusercontent.com（国内常被阻断），备用源 unpkg 又返回 404；改用 `dist/dashboard.tpl`，并在主脚本内联同款模板作为兜底，CDN 异常时也能正常渲染面板
