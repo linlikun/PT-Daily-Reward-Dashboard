@@ -58,5 +58,6 @@
   "f1carreras.xyz":          { "handler": "unit3d" },
   "v3x.club":                { "handler": "v3x" },
   "shadow.vip3ra.org":       { "handler": "shadowgift" },
+  "aftershock.hu":           { "handler": "aftershockadvent", "rewardPath": "/aven.php" },
   "gemini-tracker.org":      { "handler": "unit3d" }
 }
