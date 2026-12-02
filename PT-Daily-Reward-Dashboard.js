@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.24
+// @version      11.0.25
 // @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板；借鉴 PT-depiler 架构加入统一响应诊断（CF/登录契约/HTTP 码/SSL 不兼容）和 UI 诊断码；新增每日首次打开自动执行「重置今日→扫描全部→串行领取」流水线；🎁 悬浮球可拖动并记住位置
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
@@ -72,11 +72,11 @@
 // @match        https://aftershock.hu/*
 // @match        https://www.aftershock.hu/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.24
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.24
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.24
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.24
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.24
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.25
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.25
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.25
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.25
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.25
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -88,7 +88,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.24
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.25
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -196,6 +196,13 @@ const SITE_OVERRIDES = {
     // 没有独立领取 API，统一用 unit3dspin handler（$wire 直调 + DOM 点击兜底）
     'nordicbytes.org': { handler: 'unit3dspin' },
     'peergarden.org': { handler: 'unit3dspin' },
+    // aftershock.hu 圣诞日历：jsDelivr @main 的 sites.json 可能滞后数小时，
+    // 这里本地兜底，保证新站点随主脚本立即可用（CDN 追上后配置一致，不会冲突）。
+    'aftershock.hu': { handler: 'aftershockadvent', rewardPath: '/aven.php' },
+};
+// 时区同理：CDN 的 timezone.json 还没刷新时，按站点本地午夜判定当日门。
+const SITE_TIMEZONE_OVERRIDES = {
+    'aftershock.hu': 'Europe/Budapest',
 };
 // 维护中站点：until 之前完全不探测（不占扫描时间、不计失败），到期自动回到常规探测
 // oldtoons.world 2026-11-24 已恢复正常（活动页可领取），移除维护暂停并恢复常规扫描
@@ -211,7 +218,7 @@ const SITES           = (() => {
 })();
 const KNOWN_INACTIVE  = resJson('pt_inactive', {});
 for (const [h, cfg] of Object.entries(SITE_OVERRIDES)) if (cfg === null) delete KNOWN_INACTIVE[h];
-const SITE_TIMEZONE   = resJson('pt_timezone', {});
+const SITE_TIMEZONE   = { ...resJson('pt_timezone', {}), ...SITE_TIMEZONE_OVERRIDES };
 const ALL_KNOWN_SITES = { ...SITES, ...KNOWN_INACTIVE };
 const panelCss  = () => resText('pt_css');
 const panelHtml = () => resText('pt_html');
