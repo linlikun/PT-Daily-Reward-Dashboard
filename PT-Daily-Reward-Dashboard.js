@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.27
+// @version      11.0.28
 // @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板；借鉴 PT-depiler 架构加入统一响应诊断（CF/登录契约/HTTP 码/SSL 不兼容）和 UI 诊断码；新增每日首次打开自动执行「重置今日→扫描全部→串行领取」流水线；🎁 悬浮球可拖动并记住位置
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
@@ -72,11 +72,11 @@
 // @match        https://aftershock.hu/*
 // @match        https://www.aftershock.hu/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.27
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.27
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.27
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.27
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.27
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.28
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.28
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.28
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.28
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.28
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -88,7 +88,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.27
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.28
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -203,6 +203,7 @@ const SITE_OVERRIDES = {
 // 时区同理：CDN 的 timezone.json 还没刷新时，按站点本地午夜判定当日门。
 const SITE_TIMEZONE_OVERRIDES = {
     'aftershock.hu': 'Europe/Budapest',
+    'nordicbytes.org': 'Europe/Oslo',
 };
 // 维护中站点：until 之前完全不探测（不占扫描时间、不计失败），到期自动回到常规探测
 // oldtoons.world 2026-11-24 已恢复正常（活动页可领取），移除维护暂停并恢复常规扫描
@@ -325,6 +326,10 @@ const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       AFTERSHOCK_ADVENT_LAST_REWARD_KEY = 'pt_aftershock_advent_last_reward',
       AFTERSHOCK_ADVENT_ATTEMPT_KEY     = 'pt_aftershock_advent_last_attempt',
       AFTERSHOCK_ADVENT_PENDING_SESSION = 'pt_aftershock_advent_pending',
+      NORDIC_CALENDAR_LAST_DATE_KEY   = 'pt_nordic_calendar_last_date',
+      NORDIC_CALENDAR_LAST_REWARD_KEY = 'pt_nordic_calendar_last_reward',
+      NORDIC_CALENDAR_ATTEMPT_KEY     = 'pt_nordic_calendar_last_attempt',
+      NORDIC_CALENDAR_PENDING_SESSION = 'pt_nordic_calendar_pending',
       YUSCENE_SPIN_NEXT_KEY   = 'pt_yuscene_spin_next_v1',
       MYFUNZONE_SPIN_NEXT_KEY = 'pt_myfunzone_spin_next_v1',
       SPINWHEEL_NEXT_KEY      = 'pt_spinwheel_next_v1',
@@ -1363,6 +1368,94 @@ const claimOnAftershockAdvent = guardLogin(async () => {
     }
     GM_setValue(AFTERSHOCK_ADVENT_ATTEMPT_KEY, Date.now());
     return { status: 'navigating', message: `正在打开第 ${day} 天的圣诞礼物...` };
+});
+
+// ---- NordicBytes /games/calendar 圣诞日历（Vue 组件：POST /games/calendar {day}）----
+// 领取入口：<button class="calendar-today-btn">Open door N</button>；
+// 已领门：.calendar-tile.is-opened；已开门数据在 <calendar :opened-days="[{...}]">。
+const NORDIC_CALENDAR_PATH = '/games/calendar';
+const nordicCalendarToday = () => getSiteToday('nordicbytes.org');
+const nordicCalendarDay = () => Number(nordicCalendarToday().split('-')[2]) || 0;
+const nordicCalendarInSeason = () => {
+    const p = nordicCalendarToday().split('-').map(Number);
+    return p[1] === 12 && p[2] >= 1 && p[2] <= 24;
+};
+const nordicCalendarDone = () => GM_getValue(NORDIC_CALENDAR_LAST_DATE_KEY, '') === nordicCalendarToday();
+const nordicDecodeEntities = s => String(s || '')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+function readNordicCalendarState() {
+    const el = document.querySelector('calendar');
+    if (!el) return null;
+    let opened = [];
+    try { opened = JSON.parse(nordicDecodeEntities(el.getAttribute(':opened-days') || '[]')) || []; } catch (e) {}
+    const attrDay = Number(el.getAttribute(':today'));
+    return { day: attrDay > 0 ? attrDay : nordicCalendarDay(), opened, el };
+}
+function findNordicCalendarTile(day) {
+    return [...document.querySelectorAll('.calendar-tile')].find(t => {
+        const num = (t.querySelector('.calendar-tile-num')?.textContent || '').trim();
+        return num === String(day) || (t.textContent || '').trim().startsWith(String(day));
+    }) || null;
+}
+function nordicCalendarRewardText(day = nordicCalendarDay()) {
+    const rows = [...document.querySelectorAll('.calendar-winning-row')];
+    const fromRow = rows.length ? (rows[rows.length - 1].innerText || rows[rows.length - 1].textContent || '').replace(/\s+/g, ' ').trim() : '';
+    if (fromRow) return fromRow.slice(0, 120);
+    const tile = findNordicCalendarTile(day);
+    const fromTile = (tile?.innerText || tile?.textContent || '').replace(/\s+/g, ' ').trim();
+    if (fromTile) return fromTile.slice(0, 120);
+    const modal = document.querySelector('.calendar-modal');
+    return ((modal?.innerText || modal?.textContent || '').replace(/\s+/g, ' ').trim()).slice(0, 120);
+}
+const claimOnNordicCalendar = guardLogin(async () => {
+    const nav = ensurePath(NORDIC_CALENDAR_PATH, NORDIC_CALENDAR_PATH, { hash: CLAIM_HASH });
+    if (nav) return nav;
+    if (!nordicCalendarInSeason()) return { status: 'notopen', message: '圣诞日历未开放（12 月 1–24 日）' };
+
+    let pending = '';
+    try {
+        pending = sessionStorage.getItem(NORDIC_CALENDAR_PENDING_SESSION) || '';
+        sessionStorage.removeItem(NORDIC_CALENDAR_PENDING_SESSION);
+    } catch (e) {}
+    await waitFor(() => !!readNordicCalendarState(), 12000, 200);
+
+    const state = readNordicCalendarState();
+    if (!state) return { status: 'failed', message: '未找到圣诞日历组件' };
+    const day = state.day;
+    const opened = state.opened.find(x => Number(x.day) === day);
+    const tile = findNordicCalendarTile(day);
+    const tileOpened = !!tile && tile.classList.contains('is-opened');
+    if (opened || tileOpened || (pending && !document.querySelector('.calendar-today-btn'))) {
+        const fallback = opened ? `${opened.reward_type || ''} ${opened.value ?? ''}`.trim() : '';
+        const shown = nordicCalendarRewardText(day) || fallback || `第 ${day} 天礼物`;
+        GM_setValue(NORDIC_CALENDAR_LAST_DATE_KEY, nordicCalendarToday());
+        GM_setValue(NORDIC_CALENDAR_LAST_REWARD_KEY, shown);
+        GM_setValue(NORDIC_CALENDAR_ATTEMPT_KEY, Date.now());
+        return { status: pending ? 'claimed' : 'already', message: `圣诞日历：${pending ? '已领取' : '今日已领取'} ${shown}` };
+    }
+    if (nordicCalendarDone()) {
+        return { status: 'already', message: `圣诞日历：今日已领取 ${GM_getValue(NORDIC_CALENDAR_LAST_REWARD_KEY, '') || `第 ${day} 天礼物`}` };
+    }
+    const btn = document.querySelector('.calendar-today-btn');
+    if (!btn) return { status: 'notopen', message: `第 ${day} 天的门尚未开放或未找到按钮` };
+    try {
+        sessionStorage.setItem(NORDIC_CALENDAR_PENDING_SESSION, `${day}|${Date.now()}`);
+        btn.click();
+    } catch (e) {
+        try { sessionStorage.removeItem(NORDIC_CALENDAR_PENDING_SESSION); } catch (e2) {}
+        return { status: 'failed', message: `圣诞日历点击失败：${e.message || e}` };
+    }
+    GM_setValue(NORDIC_CALENDAR_ATTEMPT_KEY, Date.now());
+    await waitFor(() => {
+        const t = findNordicCalendarTile(day);
+        return (t && t.classList.contains('is-opened')) || !document.querySelector('.calendar-today-btn');
+    }, 12000, 250);
+    try { sessionStorage.removeItem(NORDIC_CALENDAR_PENDING_SESSION); } catch (e) {}
+    const shown = nordicCalendarRewardText(day) || `第 ${day} 天礼物`;
+    GM_setValue(NORDIC_CALENDAR_LAST_DATE_KEY, nordicCalendarToday());
+    GM_setValue(NORDIC_CALENDAR_LAST_REWARD_KEY, shown);
+    return { status: 'claimed', message: `圣诞日历：已领取 ${shown}` };
 });
 
 // 短冷却：仅挡住「点击 → POST 回执渲染」这一瞬间的重复提交，60 秒后允许自愈重试。
@@ -2528,6 +2621,9 @@ const buildClaimUrl = (host, mode = 'claim') => {
     if (host === 'retrotoon.world' && mode === 'advent') {
         return `https://retrotoon.world${RETRO_ADVENT_PATH}${hash}`;
     }
+    if (host === 'nordicbytes.org' && mode === 'calendar') {
+        return `https://nordicbytes.org${NORDIC_CALENDAR_PATH}${hash}`;
+    }
     const cfg = ALL_KNOWN_SITES[host];
     const handler = (cfg && cfg.handler) || 'unit3d';
     let path = (cfg && cfg.rewardPath) || '/';
@@ -3531,6 +3627,7 @@ const RESET_GLOBAL_KEYS = [
     XMAS_LAST_DATE_KEY, XMAS_LAST_REWARD_KEY, XMAS_ATTEMPT_KEY,
     RETRO_ADVENT_LAST_DATE_KEY, RETRO_ADVENT_LAST_REWARD_KEY, RETRO_ADVENT_ATTEMPT_KEY,
     AFTERSHOCK_ADVENT_LAST_DATE_KEY, AFTERSHOCK_ADVENT_LAST_REWARD_KEY, AFTERSHOCK_ADVENT_ATTEMPT_KEY,
+    NORDIC_CALENDAR_LAST_DATE_KEY, NORDIC_CALENDAR_LAST_REWARD_KEY, NORDIC_CALENDAR_ATTEMPT_KEY,
     AUTO_SCAN_TIME_KEY, TASK_LOCK_KEY,
     MYFUNZONE_SPIN_NEXT_KEY, PUMPKIN_LAST_CLAIM_KEY, PUMPKIN_LAST_REWARD_KEY,
     PUMPKIN_ATTEMPT_KEY,   // 活动是否已下线（PUMPKIN_RETIRED_KEY）属于事实，不随"重置今日状态"复活
@@ -3554,6 +3651,7 @@ function resetAllStatuses() {
         sessionStorage.removeItem(XMAS_PENDING_SESSION);
         sessionStorage.removeItem(RETRO_ADVENT_PENDING_SESSION);
         sessionStorage.removeItem(AFTERSHOCK_ADVENT_PENDING_SESSION);
+        sessionStorage.removeItem(NORDIC_CALENDAR_PENDING_SESSION);
         clearCollectedRewards(HOST);
     } catch (e) {}
     refreshUI();
@@ -3580,6 +3678,7 @@ function clearHostCache(host) {
         'filelist.io': { keys: ['pt_filelist_spin_next_v1', 'pt_filelist_last_reward_v1'] },
         'retrotoon.world': { keys: ['pt_retro_advent_last_date', 'pt_retro_advent_last_reward', 'pt_retro_advent_last_attempt'] },
         'aftershock.hu': { keys: ['pt_aftershock_advent_last_date', 'pt_aftershock_advent_last_reward', 'pt_aftershock_advent_last_attempt'] },
+        'nordicbytes.org': { keys: ['pt_nordic_calendar_last_date', 'pt_nordic_calendar_last_reward', 'pt_nordic_calendar_last_attempt'] },
         'czteam.me': { keys: ['pt_cz_balance_before'] },
         'seedcore.net': { keys: ['pt_seedcore_bubble_before', 'pt_seedcore_date_before'] },
         'digitalcore.club': { keys: ['pt_dc_points'] },
@@ -3634,6 +3733,9 @@ const has0DayFilesTask = () => !attendanceDone()
 // 转盘才是任务；南瓜是顺带试一次的附加动作，不能让它单独把 yu-scene 永久钉在任务列表里
 const hasYusceneTask = () => !yusceneWheelDone();
 const hasFilelistTask = () => GM_getValue(FILELIST_SPIN_NEXT_KEY, 0) <= Date.now();
+// NordicBytes：转盘到期 或 圣诞日历当天未领，都算需要串行处理
+const hasNordicTask = () => unit3dSpinNext('nordicbytes.org') <= Date.now()
+    || (nordicCalendarInSeason() && !nordicCalendarDone());
 
 const NEXT_TS_TABS = [
     { key: SPINWHEEL_NEXT_KEY, host: '0dayfiles.net', path: '/spin-wheel', url: 'https://0dayfiles.net/spin-wheel' },
@@ -3664,6 +3766,14 @@ function check0DayFilesXmas() {
     GM_setValue(XMAS_ATTEMPT_KEY, Date.now());
     spawnClaimTab('https://0dayfiles.net' + XMAS_ADVENT_PATH + CLAIM_HASH);
 }
+function checkNordicCalendar() {
+    if (GM_getValue(AUTO_SCAN_ENABLED, true) !== true || isTaskLocked()) return;
+    if (!nordicCalendarInSeason() || nordicCalendarDone()) return;
+    if (HOST === 'nordicbytes.org' && location.pathname === NORDIC_CALENDAR_PATH) return;
+    if (Date.now() - GM_getValue(NORDIC_CALENDAR_ATTEMPT_KEY, 0) < 30 * MIN) return;
+    GM_setValue(NORDIC_CALENDAR_ATTEMPT_KEY, Date.now());
+    spawnClaimTab('https://nordicbytes.org' + NORDIC_CALENDAR_PATH + CLAIM_HASH);
+}
 function checkYusceneSpin() {
     if (GM_getValue(AUTO_SCAN_ENABLED, true) !== true || isTaskLocked()) return;
     const nextTs = GM_getValue(YUSCENE_SPIN_NEXT_KEY, 0);
@@ -3692,6 +3802,10 @@ function startSpinTimers() {
     if (!_timers.yuscene) {
         checkYusceneSpin();
         _timers.yuscene = setInterval(checkYusceneSpin, SPIN_CHECK_TICK);
+    }
+    if (!_timers.nordicCal) {
+        setTimeout(checkNordicCalendar, ATTENDANCE_FIRST_DELAY + 6000);
+        _timers.nordicCal = setInterval(checkNordicCalendar, XMAS_CHECK_TICK);
     }
 }
 function maybeAutoScan() {
@@ -3738,6 +3852,21 @@ async function runRetroAdventTab({ active = false, waitMs = 30000 } = {}) {
     const start = Date.now();
     await waitFor(() => {
         const st = getSiteStatus('retrotoon.world');
+        return (isSettled(st) && st.ts > start) || Date.now() - start > waitMs;
+    }, waitMs, 500);
+    closeTab(key);
+    return true;
+}
+
+// NordicBytes 转盘与圣诞日历共用 host 状态，日历必须用独立 tabKey，避免互相抢标签页。
+async function runNordicCalendarTab({ active = false, waitMs = 30000 } = {}) {
+    if (!nordicCalendarInSeason() || nordicCalendarDone()) return false;
+    const key = 'nordicbytes.org#calendar';
+    closeTab(key);
+    openTabQ(key, buildClaimUrl('nordicbytes.org', 'calendar'), active);
+    const start = Date.now();
+    await waitFor(() => {
+        const st = getSiteStatus('nordicbytes.org');
         return (isSettled(st) && st.ts > start) || Date.now() - start > waitMs;
     }, waitMs, 500);
     closeTab(key);
@@ -3811,6 +3940,11 @@ async function startAutoScan(isAuto = false) {
                 continue;
             }
             await withTab(host, buildClaimUrl(host), SEQUENTIAL_TIMEOUT);
+            if (host === 'nordicbytes.org') {
+                await sleep(SEQUENTIAL_GAP);
+                const nbSt = getSiteStatus(host);
+                if (!['auth', 'maintenance', 'ssl'].includes(nbSt.status)) await runNordicCalendarTab({ active: false });
+            }
             if (host === 'retrotoon.world') {
                 await sleep(SEQUENTIAL_GAP);
                 await runRetroAdventTab({ active: false });
@@ -3870,6 +4004,15 @@ async function runSequential(hosts, { taskName, activeTab, pendingMessage, state
                 }
                 await runPumpkinTab(host, { active: activeTab });
             }
+            if (host === 'nordicbytes.org') {
+                await sleep(SEQUENTIAL_GAP);
+                const nbSt = getSiteStatus(host);
+                if (['maintenance', 'auth', 'ssl'].includes(nbSt.status)) {
+                    log(`[Sequential] ${host} 状态为 ${nbSt.status}，跳过圣诞日历`);
+                    continue;
+                }
+                await runNordicCalendarTab({ active: activeTab });
+            }
             if (host === 'retrotoon.world') {
                 await sleep(SEQUENTIAL_GAP);
                 const rtSt = getSiteStatus(host);
@@ -3895,6 +4038,7 @@ function pickWorkHosts() {
         if (h === 'retrotoon.world') return needsRecheck(h) || (retroAdventInSeason() && !retroAdventDone());
         if (h === 'dirtybytes.net') return true;
         if (h === 'yu-scene.net') return hasYusceneTask();
+        if (h === 'nordicbytes.org') return hasNordicTask();
         if (h === 'filelist.io') return hasFilelistTask();
         return needsRecheck(h);
     });
@@ -4270,6 +4414,7 @@ function setupListeners() {
         PUMPKIN_LAST_CLAIM_KEY, PUMPKIN_LAST_REWARD_KEY, PUMPKIN_RETIRED_KEY,
         YUSCENE_SPIN_NEXT_KEY, MYFUNZONE_SPIN_NEXT_KEY,
         FILELIST_SPIN_NEXT_KEY, FILELIST_LAST_REWARD_KEY,
+        NORDIC_CALENDAR_LAST_DATE_KEY, NORDIC_CALENDAR_LAST_REWARD_KEY,
         keyFor('yu-scene.net', 'pumpkin'),
     ]) keys.add(k);
     for (const k of keys) GM_addValueChangeListener(k, refresh);
@@ -4358,6 +4503,18 @@ const aftershockCellHtml = st => {
     return `<div>🎄 圣诞日历：${adv}</div>`
         + `<div style="margin-top:4px;color:#a89680;font-size:11px">${escapeHtml(STATUS_LABELS[st.status] || st.status)}${st.message ? ` · ${escOrDash(st.message)}` : ''}</div>`;
 };
+const nordicCellHtml = st => {
+    const spin = spinCellHtml(unit3dSpinNext('nordicbytes.org'), unit3dSpinReward('nordicbytes.org'), '🎡 每日转盘');
+    const reward = GM_getValue(NORDIC_CALENDAR_LAST_REWARD_KEY, '');
+    const adv = !nordicCalendarInSeason()
+        ? '<span style="color:#7a6a5a">— 未开放</span>'
+        : (nordicCalendarDone()
+            ? `<span style="color:#9ccc65">✅ 已领</span>${reward ? ` <span style="color:#9ccc65;font-weight:700">${escapeHtml(reward)}</span>` : ''}`
+            : '<span style="color:#ffb266">⏳ 未领</span>');
+    return `<div>${spin}</div>`
+        + `<div style="margin-top:4px;color:#a89680;font-size:11px">🎄 圣诞日历：${adv}</div>`
+        + `<div style="margin-top:4px;color:#a89680;font-size:11px">${escapeHtml(STATUS_LABELS[st.status] || st.status)}${st.message ? ` · ${escOrDash(st.message)}` : ''}</div>`;
+};
 const dirtybytesCellHtml = st => {
     const isClaimed = st.status === 'claimed' || st.status === 'already';
     const detail = st.message ? escapeHtml(st.message) : '';
@@ -4371,6 +4528,7 @@ const CELL_RENDERERS = {
     '0dayfiles.net': zerofilesCellHtml,
     'retrotoon.world': retrotoonCellHtml,
     'aftershock.hu': aftershockCellHtml,
+    'nordicbytes.org': nordicCellHtml,
     'dirtybytes.net': dirtybytesCellHtml,
     'yu-scene.net': yusceneCellHtml,
     'filelist.io': filelistCellHtml,
@@ -4388,6 +4546,10 @@ function actionHtmlFor(host, st, isPromoted) {
         html = `<a href="${buildClaimUrl(host)}" target="_blank">📅 签到</a>${advLink} · <a href="#" data-retry="${host}">重试</a>`;
     } else if (host === 'aftershock.hu') {
         html = `<a href="${buildClaimUrl(host)}" target="_blank">🎄 圣诞日历</a> · <a href="#" data-retry="${host}">重试</a>`;
+    } else if (host === 'nordicbytes.org') {
+        const advLink = nordicCalendarInSeason()
+            ? ` · <a href="${buildClaimUrl(host, 'calendar')}" target="_blank">🎄 圣诞日历</a>` : '';
+        html = `<a href="${buildClaimUrl(host)}" target="_blank">🎡 每日转盘</a>${advLink} · <a href="#" data-retry="${host}">重试</a>`;
     } else if (host === 'dirtybytes.net') {
         html = `<a href="${DIRTYBYTES_ORIGIN}/" target="_blank">打开</a>`;
     } else if (host === 'yu-scene.net') {
@@ -4690,6 +4852,9 @@ async function runClaim() {
             ? await claimOn0DayFilesXmas()
             : (path === '/attendance' ? await claimOn0DayFilesAttendance() : await claimOn0DayFilesSpinWheel());
         return finishClaim(r);
+    }
+    if (HOST === 'nordicbytes.org' && location.pathname === NORDIC_CALENDAR_PATH) {
+        return finishClaim(await claimOnNordicCalendar());
     }
     if (HOST === 'retrotoon.world') {
         // 签到与圣诞日历共用 host 状态：handler 内部按当前路径分派，并保证先签到后日历。

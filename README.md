@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.27-blue)
+![version](https://img.shields.io/badge/version-11.0.28-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -225,6 +225,11 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.28
+- 新增 `nordicbytes.org/games/calendar` 圣诞日历领取：接在原有每日转盘之后串行执行，识别 Vue 组件的 `Open door N` 按钮，按 `:opened-days` / `.calendar-tile.is-opened` 与中奖列表确认结果并解析奖励
+- 面板新增 NordicBytes 圣诞日历状态行与直达链接；按 `Europe/Oslo` 判定当日，仅在 12 月 1–24 日调度，支持每日流水线与重置今日
+- CDN 资源版本号同步为 `?v=11.0.28`
 
 ### 11.0.27
 - Aftershock 圣诞日历：按真实回执 `<img alt="Kinyitott N. nap" title="Jutalmad: ...">` 确认领取并把匈牙利语奖励翻译成中文展示，例如 `2.67 GB feltöltés és 1035 bónuszpontot kapott.` → `2.67 GB 上传 + 1035 奖励积分`；已开门的门不再等待 12 秒超时
