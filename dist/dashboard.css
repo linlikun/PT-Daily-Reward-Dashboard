@@ -41,6 +41,13 @@
 #pt-dashboard-root .st-available{color:#ffcb6b;font-weight:700}
 #pt-dashboard-root .st-notopen{color:#7dd3fc;font-weight:600}
 #pt-dashboard-root .st-maintenance{color:#ffb266;font-weight:600}
+#pt-dashboard-root .st-ssl{color:#ff5252;font-weight:700}
+#pt-dashboard-root .diag-code{display:inline-block;margin-top:5px;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700;cursor:help;white-space:nowrap;}
+#pt-dashboard-root .diag-code.warn{background:rgba(255,203,107,.14);color:#ffcb6b;border:1px solid rgba(255,203,107,.3);}
+#pt-dashboard-root .diag-code.error{background:rgba(255,82,82,.14);color:#ff8a80;border:1px solid rgba(255,82,82,.3);}
+#pt-dashboard-root .diag-legend{margin-top:12px;padding:10px 12px;background:rgba(255,159,67,.05);border:1px solid #3d2d20;border-radius:8px;font-size:11px;color:#a89680;line-height:1.9;}
+#pt-dashboard-root .diag-legend b{color:#e8c9a0;margin-right:6px;}
+#pt-dashboard-root .diag-legend span{display:inline-block;margin:0 8px 0 0;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.04);cursor:help;}
 #pt-dashboard-root .host{display:flex;align-items:flex-start;gap:9px;min-width:0}
 #pt-dashboard-root .site-icon{width:18px;height:18px;border-radius:4px;flex-shrink:0;background:rgba(255,159,67,.1);object-fit:contain;}
 #pt-dashboard-root .host-body{flex:1;min-width:0}

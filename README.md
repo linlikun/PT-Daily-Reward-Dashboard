@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.21-blue)
+![version](https://img.shields.io/badge/version-11.0.22-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -19,7 +19,9 @@
 - **时区感知**：按站点所在时区判断"今天"，避免跨时区把今日活动误判成已过期
 - **自动降级 / 恢复**：连续 3 次探测失败的站点自动移出活跃列表，恢复后自动回来
 - **维护暂停**：已知在维护的站点可以暂停扫描，不占扫描时间、不计失败
-- **悬浮球 Badge**：页面上直接显示还有几个站没领
+- **结构化诊断码**：需登录、404、429、503、CF 拦截、SSL 不兼容等状态在面板上有独立代码和中文含义，不再笼统显示「失败/超时」
+- **每日自动流水线**：每天首次打开受控站点自动执行「重置今日 → 扫描全部 → 串行领取」，也可一键手动触发
+- **悬浮球 Badge + 拖动**：页面上直接显示还有几个站没领，折叠球可拖到任意位置避免遮挡正文
 - **单站日志**：每个站点独立日志，可一键导出排查
 
 ## 安装
@@ -42,7 +44,7 @@
 
 三种方式，任选一种：
 
-- 页面右下角的**悬浮球**，点一下展开
+- 页面上的**🎁 悬浮球**（默认在右下角，可按住拖到任意位置），点一下展开
 - Tampermonkey 菜单 →「📊 打开奖励控制面板」
 - 地址后加 `#pt-dashboard`
 
@@ -222,6 +224,15 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.22
+- 借鉴 PT-depiler 的收敛架构：新增统一响应诊断 `diagnoseResponse()`，按「CF 拦截 → noLoginAssert 登录契约 → HTTP 状态码 → 正文」单点分派；`pt-core.js` 集中实现 `isCloudflareBlocked()`（cf-mitigated、521/522/523、403 关键字、挑战页）并保留原始响应头供诊断读取
+- `noLoginAssert` 结构化站点契约：默认状态码 / URL 模式 / Refresh 头 / 短响应内容判定，支持 `jme-reunit3d.de`（德语）、`turkseed.com`（土耳其语）等站点覆盖
+- 新增 SSL/TLS 故障状态与诊断码：`ERR_SSL_VERSION_OR_CIPHER_MISMATCH` 等 TLS 不兼容不再混在「网络异常」里；0dayfiles.net 增加 30 分钟缓存的可达性预检，当前打不开会明确显示 `SSL_CIPHER · TLS 不兼容`，不会被本地任务键误报成「有活动」
+- 面板在状态列显示诊断码（悬浮查看含义），底部增加诊断码图例；汇总栏常驻「未登录 / 异常站点」提醒，维护、429、404、CF、超时各自可读
+- 新增「每日自动流水线」：每天首次打开受控站点自动执行「重置今日 → 🔍 扫描全部 → ▶ 串行领取」，跨标签页按日期去重；面板和菜单均可手动一键触发，开关可关闭
+- 🎁 折叠悬浮球支持拖动到任意位置并记忆坐标，菜单可一键复位；拖动不会误触展开
+- CDN 资源版本号同步为 `?v=11.0.22`
 
 ### 11.0.21
 - 新增 `0dayfiles.net` 圣诞倒数礼物：识别 `/holidays/christmas` 上 `Unwrap today's gift` 表单，自动提交到 `/holidays/christmas/advent`

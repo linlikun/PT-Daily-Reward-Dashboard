@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.21
-// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板
+// @version      11.0.22
+// @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板；借鉴 PT-depiler 架构加入统一响应诊断（CF/登录契约/HTTP 码/SSL 不兼容）和 UI 诊断码；新增每日首次打开自动执行「重置今日→扫描全部→串行领取」流水线；🎁 悬浮球可拖动并记住位置
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
 // @match        https://bitporn.eu/*
@@ -70,11 +70,11 @@
 // @match        https://v3x.club/*
 // @match        https://shadow.vip3ra.org/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.21
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.21
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.21
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.21
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.21
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.22
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.html?v=11.0.22
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.22
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.22
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.22
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -86,7 +86,7 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.21
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.22
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -115,6 +115,7 @@ const {
     fmtAgo, fmtNext, fmtClock, remainMin, cooldownText,
     isNetError, fetchWithTimeout, gmFetch, getCsrfToken,
     looksLikeLoginPage, looksLikeLoginResponse, classifyHtml, httpStatusToResult,
+    getResponseHeader, isCloudflareBlocked, SiteError, CFBlockedError, NeedLoginError,
     isMaintenancePage, isMaintenanceText, isMaintenanceBody, isOnLoginPageNow,
     tabRegistry, openTab, closeTab, spawnClaimTab,
 } = CORE;
@@ -127,7 +128,7 @@ const STATUS = {
     PENDING: 'pending', CLAIMING: 'claiming', CLAIMED: 'claimed', ALREADY: 'already',
     AUTH: 'auth', SKIP: 'skip', FAILED: 'failed', TIMEOUT: 'timeout', INACTIVE: 'inactive',
     EMPTY: 'empty', AVAILABLE: 'available', NOTOPEN: 'notopen', MAINTENANCE: 'maintenance',
-    NAVIGATING: 'navigating'
+    SSL: 'ssl', NAVIGATING: 'navigating'
 };
 const DEFAULT_HEADERS = {
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
@@ -252,6 +253,9 @@ const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       FAILURE_KEY_PREFIX = 'pt_failure_count_v60_',
       AUTO_SCAN_TIME_KEY = 'pt_last_auto_scan_time_v60',
       AUTO_SCAN_ENABLED = 'pt_auto_scan_enabled_v60',
+      AUTO_PIPELINE_ENABLED = 'pt_auto_pipeline_enabled_v1',
+      DAILY_PIPELINE_DATE_KEY = 'pt_daily_pipeline_date_v1',
+      PANEL_POS_KEY = 'pt_panel_pos_v1',
       DEMOTED_KEY = 'pt_demoted_sites_v60', DEMOTE_REASON_KEY = 'pt_demote_reason_v60_',
       EVENT_PATH_CACHE_PREFIX = 'pt_event_path_v61_',
       PENDING_EVENTS_PREFIX = 'pt_pending_events_v1_',
@@ -296,19 +300,148 @@ const STATUS_LABELS = {
     pending: '⏳ 待领取', claiming: '🔄 领取中', claimed: '✅ 已领取', already: 'ℹ️ 今日已领',
     auth: '🔒 需要登录', skip: '⚠️ 跳过', failed: '❌ 失败', timeout: '⌛ 超时',
     inactive: '💤 无活动', empty: '🎲 空礼物', available: '🎁 检测到可领取', notopen: '⏰ 未到时间',
-    maintenance: '🚧 维护中',
+    maintenance: '🚧 维护中', ssl: '🔐 SSL/TLS 故障',
 };
-const TERMINAL_STATUSES = ['claimed', 'already', 'failed', 'skip', 'auth', 'timeout', 'empty', 'available', 'notopen', 'maintenance'];
+const TERMINAL_STATUSES = ['claimed', 'already', 'failed', 'skip', 'auth', 'timeout', 'empty', 'available', 'notopen', 'maintenance', 'ssl'];
 const SETTLED_STATUSES = TERMINAL_STATUSES.filter(s => s !== 'available');
 // timeout 也算失败：连不上的站点每轮白占 20s 预算，连续 3 次后自动降级（恢复后会被 promote 回来）
 const FAIL_STATUSES = ['failed', 'inactive', 'timeout'];
 const isTerminal = st => TERMINAL_STATUSES.includes(st.status);
 const isSettled  = st => SETTLED_STATUSES.includes(st.status);
 
-const authResult = (message = '会话已过期，需要重新登录') => ({ status: STATUS.AUTH, message });
+const authResult = (message = '会话已过期，需要重新登录', code = 'NEED_LOGIN') => ({ status: STATUS.AUTH, code, message });
 const isNavigating = r => !!r && r.status === STATUS.NAVIGATING;
 const loginGate = () => (isOnLoginPageNow() ? authResult() : null);
 const guardLogin = fn => async (...a) => loginGate() || fn(...a);
+
+// ==========================================
+// 结构化诊断码（PT-depiler 风格）
+// status 仍沿用旧状态机；code 用来在 UI 上区分「同样是失败，但原因完全不同」。
+// ==========================================
+const DIAG_CODES = {
+    NEED_LOGIN:       { short: '需登录', desc: '会话过期或被重定向到登录页，需要手动登录。', level: 'warn' },
+    LOGIN_PAGE:       { short: '登录页', desc: '响应正文是登录页（可能伴随 404），按未登录处理。', level: 'warn' },
+    LOGIN_REDIRECT:   { short: '登录跳转', desc: '最终 URL 命中 login/auth/verify 等登录路径。', level: 'warn' },
+    LOGIN_REFRESH:    { short: 'Refresh 登录', desc: 'Refresh 响应头指向登录地址，按未登录处理。', level: 'warn' },
+    LOGIN_CONTENT:    { short: '登录响应', desc: '响应很短且包含 login/auth_form/not authorized。', level: 'warn' },
+    HTTP_401:         { short: '401 未授权', desc: 'HTTP 401：需要重新登录。', level: 'warn' },
+    HTTP_403:         { short: '403 禁止', desc: 'HTTP 403：可能是未登录或站点拒绝访问；若含 CF 关键字会优先标为 CF。', level: 'warn' },
+    HTTP_404:         { short: '404 不存在', desc: 'HTTP 404：活动页不存在或活动已下线。', level: 'warn' },
+    HTML_404:         { short: '404 页面', desc: '正文是 404 页面，按无活动处理。', level: 'warn' },
+    HTTP_429:         { short: '429 限速', desc: 'HTTP 429：站点限速，稍后自动重试。', level: 'warn' },
+    HTTP_500:         { short: '500 错误', desc: 'HTTP 500：站点内部错误。', level: 'error' },
+    HTTP_502:         { short: '502 网关', desc: 'HTTP 502：网关错误，也可能是会话失效。', level: 'error' },
+    HTTP_503:         { short: '503 维护', desc: 'HTTP 503：站点维护或过载。', level: 'warn' },
+    HTTP_504:         { short: '504 网关超时', desc: 'HTTP 504：源站超时，也可能是会话失效。', level: 'error' },
+    MAINTENANCE_PAGE: { short: '维护页', desc: '正文含维护/503 文案，按维护中处理。', level: 'warn' },
+    CF_BLOCKED:       { short: 'CF 拦截', desc: 'Cloudflare 阻断（cf-mitigated / 521-523 / 403 关键字）。', level: 'error' },
+    CF_403:           { short: 'CF 403', desc: 'Cloudflare 403 + “Enable JavaScript and cookies to continue”。', level: 'error' },
+    CF_521:           { short: 'CF 521', desc: 'Cloudflare 无法连接源站（Web 服务器拒绝连接）。', level: 'error' },
+    CF_522:           { short: 'CF 522', desc: 'Cloudflare 连接源站超时。', level: 'error' },
+    CF_523:           { short: 'CF 523', desc: 'Cloudflare 源站不可达。', level: 'error' },
+    CF_CHALLENGE:     { short: 'CF 质询', desc: '正文/响应特征显示 Cloudflare 挑战页。', level: 'error' },
+    CF_CHALLENGE_HEADER: { short: 'CF 质询', desc: '响应头 cf-mitigated: challenge，浏览器需要完成验证。', level: 'error' },
+    CF_CHALLENGE_PAGE: { short: 'CF 质询页', desc: '正文是 Cloudflare 挑战页。', level: 'error' },
+    SSL_CIPHER:       { short: 'TLS 不兼容', desc: '站点 SSL/TLS 协议或加密套件不受浏览器支持（ERR_SSL_VERSION_OR_CIPHER_MISMATCH），脚本无法连接，需站点修复。', level: 'error' },
+    NET_DNS:          { short: 'DNS 失败', desc: '域名无法解析。', level: 'error' },
+    NET_CONN:         { short: '连接失败', desc: '网络连接被重置/关闭或返回空响应。', level: 'error' },
+    NET_TIMEOUT:      { short: '超时', desc: '请求超时，站点可能离线或很慢。', level: 'warn' },
+    NET_UNKNOWN:      { short: '网络异常', desc: '未分类的网络层异常。', level: 'error' },
+    UNKNOWN_ERROR:    { short: '未知错误', desc: '未归类的异常，请导出日志查看。', level: 'error' },
+};
+
+// 结构化站点契约：和 PT-depiler 的 noLoginAssert 对齐，按站点可覆盖。
+const NO_LOGIN_ASSERT_DEFAULT = {
+    httpStatusCodes: [401, 403, 502, 504],
+    urlPatterns: [/\/login(?:[/?#]|$)/i, /\/signin(?:[/?#]|$)/i, /\/auth(?:[/?#]|$)/i, /\/verify(?:[/?#]|$)/i, /\/checkpoint(?:[/?#]|$)/i, /doLogin/i],
+    refreshPatterns: [/url\s*=\s*["']?[^"'\s]*(?:login|signin|auth|verify)/i],
+    contentPatterns: [/login|auth_form|not authorized/i],
+    minContentLength: 800,
+};
+const SITE_NO_LOGIN_ASSERT = {
+    'jme-reunit3d.de': { httpStatusCodes: [401, 403, 404, 502, 504], contentPatterns: [/Einloggen|Anmelden|Nutzername|Passwort/i] },
+    'turkseed.com': { contentPatterns: [/Hesap Giri[şs]|Giri[şs] Yap|Kullan[ıi]c[ıi] Ad[ıi]|re[şs]ifre/i] },
+};
+const TLS_HINT_HOSTS = new Set(['0dayfiles.net']);
+const TLS_PRECHECK_TTL = 30 * MIN;
+
+/** 对已知 TLS 异常站点做轻量可达性预检，避免本地任务键把「站点打不开」误报成「有活动」 */
+async function reachabilityPrecheck(host) {
+    if (!TLS_HINT_HOSTS.has(host)) return null;
+    const key = `pt_reach_precheck_${host}`;
+    const cached = gmGet(key, 0, null);
+    if (cached && Date.now() - (cached.ts || 0) < TLS_PRECHECK_TTL) return cached.result || null;
+    let result = null;
+    try {
+        const res = await robustFetch(`https://${host}/`, { timeout: 5000, fastRetry: true }, 0, 1);
+        let html = '';
+        try { html = await res.text(); } catch (e) {}
+        result = diagnoseResponse(res, html, host, '/');
+    } catch (e) {
+        result = classifyFetchError(e, host);
+    }
+    gmSet(key, { result: result || null, ts: Date.now() });
+    return result || null;
+}
+
+function assertNoLogin(res, html, host) {
+    const cfg = { ...NO_LOGIN_ASSERT_DEFAULT, ...(SITE_NO_LOGIN_ASSERT[host] || {}) };
+    const status = res && res.status;
+    if (cfg.httpStatusCodes && cfg.httpStatusCodes.includes(status)) {
+        return { code: `HTTP_${status}`, message: `登录态检查失败 (HTTP ${status})` };
+    }
+    const finalUrl = (res && (res.finalUrl || res.url)) || '';
+    if (cfg.urlPatterns && cfg.urlPatterns.some(re => re.test(finalUrl))) {
+        return { code: 'LOGIN_REDIRECT', message: '会话已过期（跳转到登录页）' };
+    }
+    const refresh = getResponseHeader(res, 'refresh');
+    if (refresh && cfg.refreshPatterns && cfg.refreshPatterns.some(re => re.test(refresh))) {
+        return { code: 'LOGIN_REFRESH', message: '会话已过期（Refresh 跳转登录）' };
+    }
+    if (html && html.length < (cfg.minContentLength || 800)
+        && cfg.contentPatterns && cfg.contentPatterns.some(re => re.test(html))) {
+        return { code: 'LOGIN_CONTENT', message: '会话已过期（登录响应）' };
+    }
+    return null;
+}
+
+/** 单点响应判定：CF → 登录契约 → HTTP 码 → 正文；返回 null 表示正常页面 */
+function diagnoseResponse(res, html, host, path = '') {
+    const cf = isCloudflareBlocked(res, html);
+    if (cf) return { status: STATUS.MAINTENANCE, code: cf.code, message: cf.message };
+    const noLogin = assertNoLogin(res, html, host);
+    if (noLogin) return authResult(noLogin.message, noLogin.code);
+    const httpBad = httpStatusToResult(res, { auth: true });
+    if (httpBad) return httpBad;
+    const textBad = classifyHtml(html);
+    if (textBad) return textBad;
+    if (!res.ok) return { status: STATUS.FAILED, code: `HTTP_${res.status}`, message: `${path ? 'GET ' + path + ' → ' : ''}HTTP ${res.status}` };
+    return null;
+}
+
+function classifyFetchError(e, host = HOST) {
+    const raw = String((e && e.message) || e || '');
+    if (/timeout|AbortError/i.test(raw)) {
+        return { status: STATUS.TIMEOUT, code: 'NET_TIMEOUT', message: '请求超时（站点可能离线/维护）' };
+    }
+    if (/SSL|TLS|CIPHER|ERR_SSL/i.test(raw) || (TLS_HINT_HOSTS.has(host) && /GM_xhr error|network/i.test(raw))) {
+        return { status: STATUS.SSL, code: 'SSL_CIPHER', message: '站点 SSL/TLS 不兼容（ERR_SSL_VERSION_OR_CIPHER_MISMATCH），无法连接', detail: raw };
+    }
+    if (/ENOTFOUND|ERR_NAME_NOT_RESOLVED|DNS/i.test(raw)) {
+        return { status: STATUS.FAILED, code: 'NET_DNS', message: `域名解析失败：${raw.slice(0, 80)}` };
+    }
+    if (isNetError(raw)) {
+        return { status: STATUS.FAILED, code: 'NET_CONN', message: `网络连接失败：${raw.slice(0, 80)}` };
+    }
+    return { status: STATUS.FAILED, code: 'NET_UNKNOWN', message: raw.slice(0, 120) || '未知网络异常' };
+}
+
+function diagCodeHtml(st) {
+    const code = st && st.code;
+    if (!code) return '';
+    const def = DIAG_CODES[code] || { short: code, desc: code, level: 'warn' };
+    return `<div class="diag-code ${def.level}" title="${escapeHtml(def.desc)}">${escapeHtml(code)} · ${escapeHtml(def.short)}</div>`;
+}
 
 // 登录重定向 / 多语言登录页识别。
 // turkseed.com、podzemlje.net、tracker.vietmediaf.store 等站点的活动页在
@@ -362,7 +495,7 @@ const ACTIVITY_PATH_RE = /^\/(events|giveaways)\/(\d+)\/?$/;
 const ACTIVITY_LIST_RE = /^\/(events|giveaways)\/?$/;
 const ADMIN_PATH_RE    = /^\/(admin|staff|moderat|manage|acp|mcp|control-?panel)\//i;
 
-let isAutoScanRunning = false, isSequentialRunning = false;
+let isAutoScanRunning = false, isSequentialRunning = false, pipelineStage = '';
 let listenersRegistered = false;
 const _timers = { spin: null, attendance: null, yuscene: null, xmas: null };
 
@@ -556,13 +689,16 @@ function setSiteStatus(host, status, suffix) {
 
     const skey = keyFor(host, suffix);
     const prev = GM_getValue(skey, null);
-    GM_setValue(skey, { status: finalStatus.status, message: finalStatus.message || '', ts: Date.now(), url: location.href, sub: finalStatus.sub });
+    GM_setValue(skey, {
+        status: finalStatus.status, message: finalStatus.message || '', code: finalStatus.code || '',
+        detail: finalStatus.detail || '', ts: Date.now(), url: location.href, sub: finalStatus.sub,
+    });
     if (!prev || prev.status !== finalStatus.status || (prev.message || '') !== (finalStatus.message || '')) {
         log(`[Status] ${host}${suffix ? '/' + suffix : ''} → ${finalStatus.status}${finalStatus.message ? '：' + finalStatus.message : ''}`);
     }
 
     if (suffix) return;
-    if (['claimed', 'already', 'available', 'notopen', 'maintenance'].includes(status.status)) {
+    if (['claimed', 'already', 'available', 'notopen', 'maintenance', 'ssl'].includes(status.status)) {
         resetFailure(host);
         if (getAutoDemoted().includes(host)) removeFromDemoted(host);
         if (KNOWN_INACTIVE[host]) promoteSite(host);
@@ -694,7 +830,7 @@ function needsRecheck(host) {
     if (!s || !s.ts || !s.status) return true;
     if (s.status === 'timeout') return Date.now() - s.ts > TIMEOUT_COOLDOWN;
     if (s.status === 'failed')  return Date.now() - s.ts > FAILED_COOLDOWN;
-    if (['claimed', 'already', 'inactive', 'notopen', 'maintenance', 'auth'].includes(s.status)) return Date.now() - s.ts > TTL_RECHECK;
+    if (['claimed', 'already', 'inactive', 'notopen', 'maintenance', 'auth', 'ssl'].includes(s.status)) return Date.now() - s.ts > TTL_RECHECK;
     return true;
 }
 
@@ -1145,20 +1281,18 @@ async function loadEventPage(fetcher, url, host, opts) {
     let res;
     try { res = await fetcher(url, opts); }
     catch (e) { return { netError: e }; }
-    if (loginRedirected(res)) return { status: authResult('会话已过期，需要重新登录') };
-    if (res.status === 429) return { status: { status: 'failed', message: '请求被限速 (429)', rateLimited: true } };
-    // 先读 body 判登录页，再按状态码判 404/5xx：未登录站可能把详情页返回 404 且 body 是登录页
+    // 先读 body 再单点判定：未登录站可能把详情页返回 404 且 body 是登录页。
     let html = '';
     try { html = await res.text(); } catch (e) {}
-    if (looksLikeLoginHtml(html)) return { status: authResult('会话已过期，需要重新登录') };
-    if (res.status === 404) return { status: { status: 'inactive', message: '详情页不存在 (404)' } };
-    if (res.status >= 500) return { status: { status: 'maintenance', message: `服务器错误 (HTTP ${res.status})` } };
-    if (!res.ok) return { httpError: true, httpStatus: res.status };
+    const bad = diagnoseResponse(res, html, host, url);
+    if (bad) {
+        if (bad.code === 'HTTP_429') return { status: { ...bad, rateLimited: true } };
+        if (/^HTTP_\d+$/.test(bad.code || '') && !res.ok) return { httpError: true, httpStatus: res.status, status: bad };
+        return { status: bad };
+    }
     if (res.redirected && ADMIN_PATH_RE.test(new URL(res.url || res.finalUrl).pathname)) {
         return { status: { status: 'skip', message: '详情页被重定向到后台' } };
     }
-    const bad = classifyHtml(html);
-    if (bad) return { status: bad };
     if (html.includes('scratch-card-component') || html.includes('scratch-card-root')) {
         return { status: { status: 'skip', message: '特殊活动页面（刮刮卡），跳过' } };
     }
@@ -1299,30 +1433,23 @@ async function probeEventPaths(host, base, allPaths) {
 
 const REWARD_TEXT_PATTERNS_DEFAULT = ['Daily Reward'];
 
-function probeErrorToStatus(e) {
-    if (e && (e.name === 'AbortError' || /timeout/i.test(String(e.message || '')))) {
-        return { status: 'timeout', message: '探测超时（站点可能离线/维护）' };
-    }
-    const msg = String((e && e.message) || e);
-    if (isNetError(msg)) return { status: 'maintenance', message: `网络层异常：${msg.slice(0, 80)}` };
-    return { status: 'failed', message: `探测异常：${msg}` };
+function probeErrorToStatus(e, host = HOST) {
+    if (e instanceof CFBlockedError) return { status: STATUS.MAINTENANCE, code: e.code, message: e.message };
+    if (e instanceof NeedLoginError) return authResult(e.message, e.code);
+    if (e instanceof SiteError) return { status: STATUS.FAILED, code: e.code, message: e.message };
+    return classifyFetchError(e, host);
 }
 
 // ==========================================
 // 站点探针：不依赖当前页面 DOM，可在任意站点标签页里远程探测
 // ==========================================
-/** 统一校验响应：重定向登录 / 4xx-5xx / 维护页 → {status}；正常 → {html} */
-async function readPage(res, path) {
-    if (loginRedirected(res)) return { status: authResult('会话已过期，需要重新登录') };
+/** 统一校验响应：CF → 登录契约 → HTTP → 正文；正常 → {html} */
+async function readPage(res, path, host = HOST) {
     // 先读 body 再判 HTTP 状态：未登录时很多站（含 jme-reunit3d.de）把 /events 也返回
     // 404，但 body 其实是登录页。若先按 404 判 inactive，就永远看不到登录页。
     let html = '';
     try { html = await res.text(); } catch (e) {}
-    if (looksLikeLoginHtml(html)) return { status: authResult('会话已过期，需要重新登录') };
-    const httpBad = httpStatusToResult(res, { auth: true });
-    if (httpBad) return { status: httpBad };
-    if (!res.ok) return { status: { status: 'failed', message: `GET ${path} → HTTP ${res.status}` } };
-    const bad = classifyHtml(html);
+    const bad = diagnoseResponse(res, html, host, path);
     if (bad) return { status: bad };
     return { html };
 }
@@ -1335,8 +1462,8 @@ async function probeEventsList(base, host, path) {
     const slowHost = host === 'jme-reunit3d.de';
     const fetchOpts = slowHost ? { timeout: 40000 } : { timeout: 7000, fastRetry: true };
     try { res = await robustFetch(`${base}${path}`, fetchOpts, 0, slowHost ? 3 : 2); }
-    catch (e) { return { error: probeErrorToStatus(e) }; }
-    const page = await readPage(res, path);
+    catch (e) { return { error: probeErrorToStatus(e, host) }; }
+    const page = await readPage(res, path, host);
     if (page.status) return { error: page.status };
     const doc = new DOMParser().parseFromString(page.html, 'text/html');
     const list = checkEventList(doc, host);
@@ -1834,9 +1961,13 @@ const SITE_PROBES = {
     'yu-scene.net': async () => probeEventsPage('yu-scene.net', 'https://yu-scene.net'),
     'czteam.me': czteamProbe,
     'seedcore.net': seedcoreProbe,
-    '0dayfiles.net': async () => (has0DayFilesTask()
-        ? { status: 'available', message: '有签到/转盘/圣诞礼物任务待处理' }
-        : { status: 'already', message: '签到、转盘和圣诞礼物均已完成' }),
+    '0dayfiles.net': async () => {
+        const bad = await reachabilityPrecheck('0dayfiles.net');
+        if (bad) return bad;
+        return has0DayFilesTask()
+            ? { status: 'available', message: '有签到/转盘/圣诞礼物任务待处理' }
+            : { status: 'already', message: '签到、转盘和圣诞礼物均已完成' };
+    },
 };
 
 // turkseed.com 未登录时返回土耳其语登录页（Hesap Giriş），通用探测会继续去 /events
@@ -1915,7 +2046,7 @@ async function probeRemoteSiteWithBudget(host, budgetMs = PROBE_SITE_BUDGET) {
     if (host === 'jme-reunit3d.de') budgetMs = 45000;
     let timer;
     const timeout = new Promise(resolve => {
-        timer = setTimeout(() => resolve({ status: 'timeout', message: `探测超时（${Math.round(budgetMs / 1000)}s 预算）` }), budgetMs);
+        timer = setTimeout(() => resolve({ status: STATUS.TIMEOUT, code: 'NET_TIMEOUT', message: `探测超时（${Math.round(budgetMs / 1000)}s 预算）` }), budgetMs);
     });
     try { return await Promise.race([probeRemoteSite(host), timeout]); }
     finally { clearTimeout(timer); }
@@ -1936,22 +2067,23 @@ async function recheckAuthOnFailure(host, result) {
     if (KNOWN_INACTIVE[host] && !getPromoted().includes(host)) return result;
     const cached = gmGet(`pt_auth_recheck_${host}`, 0, null);
     if (cached && Date.now() - (cached.ts || 0) < AUTH_RECHECK_TTL) {
-        return cached.auth ? authResult() : result;
+        if (cached.diagnosis) return cached.diagnosis;
+        return cached.auth ? authResult() : result; // 兼容旧缓存结构
     }
-    let auth = false;
+    let diagnosis = null;
     try {
         const slow = host === 'jme-reunit3d.de';
         const res = await robustFetch(`https://${host}/`, { timeout: slow ? 10000 : 5000, fastRetry: true }, 0, 1);
-        if (loginRedirected(res) || res.status === 401 || res.status === 403) auth = true;
-        if (!auth) {
-            const html = await res.text();
-            if (looksLikeLoginHtml(html)) auth = true;
-        }
-    } catch (e) {}
-    gmSet(`pt_auth_recheck_${host}`, { auth, ts: Date.now() });
-    if (auth) {
-        log(`[AuthRecheck] ${host} ${result.status} → 需登录`);
-        return authResult();
+        let html = '';
+        try { html = await res.text(); } catch (e) {}
+        diagnosis = diagnoseResponse(res, html, host, '/');
+    } catch (e) {
+        diagnosis = classifyFetchError(e, host);
+    }
+    gmSet(`pt_auth_recheck_${host}`, { diagnosis, ts: Date.now() });
+    if (diagnosis && ['auth', 'ssl'].includes(diagnosis.status)) {
+        log(`[AuthRecheck] ${host} ${result.status} → ${diagnosis.code || diagnosis.status}`);
+        return diagnosis;
     }
     return result;
 }
@@ -1991,7 +2123,7 @@ async function probeAllSitesParallel(hosts, concurrency = 6) {
                     results[host] = r;
                 }
             } catch (e) {
-                results[host] = { status: 'failed', message: e.message };
+                results[host] = probeErrorToStatus(e, host);
             }
             done++;
             updateScanProgress(done, total, host);
@@ -2010,7 +2142,7 @@ async function probeAllSitesParallel(hosts, concurrency = 6) {
     clearTimeout(timer);
     // 全局超时被截断的站点补状态，避免"没有结果"被当成已处理
     for (const h of hosts) {
-        if (!results[h]) results[h] = { status: 'timeout', message: '扫描整体超时，本站未探测' };
+        if (!results[h]) results[h] = { status: STATUS.TIMEOUT, code: 'NET_TIMEOUT', message: '扫描整体超时，本站未探测' };
     }
     return results;
 }
@@ -2031,15 +2163,10 @@ async function _autoDetectRewardPathInner() {
     let res;
     try { res = await robustFetch(`${base}/events`, { credentials: 'include' }, 10000, 2); }
     catch (e) { return null; }
-    if (loginRedirected(res)) return { needLogin: true };
-    // 先读 body 判登录页，再判 404：未登录站的 /events 可能返回 404 且 body 是登录页
+    // 先读 body 再单点判定：未登录站的 /events 可能返回 404 且 body 是登录页
     let html = '';
     try { html = await res.text(); } catch (e) {}
-    if (looksLikeLoginHtml(html)) return { needLogin: true };
-    const httpBad = httpStatusToResult(res);
-    if (httpBad) return httpBad;
-    if (!res.ok) return null;
-    const bad = classifyHtml(html);
+    const bad = diagnoseResponse(res, html, HOST, '/events');
     if (bad) return bad.status === 'auth' ? { needLogin: true } : bad;
     const doc = new DOMParser().parseFromString(html, 'text/html');
     const list = checkEventList(doc, HOST);
@@ -2360,16 +2487,12 @@ async function navigateToInfinityHDEventPage() {
     if (!links.length) {
         let res;
         try { res = await robustFetch(`${base}/`, { credentials: 'include' }, FETCH_TIMEOUT, 2); }
-        catch (e) { return { status: 'failed', message: e.name === 'AbortError' ? '请求超时' : `网络错误：${e.message || e}` }; }
-        if (loginRedirected(res)) return authResult();
-        // 先读 body 判登录页，再判状态码，避免未登录被误判成 inactive
+        catch (e) { return classifyFetchError(e, HOST); }
+        // 先读 body 再单点判定，避免未登录被误判成 inactive
         let html = '';
         try { html = await res.text(); } catch (e) {}
-        if (looksLikeLoginHtml(html)) return authResult();
-        const httpBad = httpStatusToResult(res, { notFound: false });
-        if (httpBad) return httpBad;
-        const bad = classifyHtml(html);
-        if (bad) return bad;
+        const bad = diagnoseResponse(res, html, HOST, '/');
+        if (bad && bad.code !== 'HTTP_404' && bad.code !== 'HTML_404') return bad;
         links = findLinks(new DOMParser().parseFromString(html, 'text/html'));
     }
     if (!links.length) return { status: 'skip', message: '未找到每日奖励链接' };
@@ -3417,9 +3540,60 @@ function pickWorkHosts() {
 }
 function startAllSequential() {
     const hosts = pickWorkHosts();
-    if (!hosts.length) { showToast('没有需要领取的活跃站点'); return; }
-    runSequential(hosts, { taskName: 'sequential', activeTab: true, pendingMessage: '等待中...', stateFlag: v => { isSequentialRunning = v; } });
+    if (!hosts.length) { showToast('没有需要领取的活跃站点'); return Promise.resolve(); }
+    return runSequential(hosts, { taskName: 'sequential', activeTab: true, pendingMessage: '等待中...', stateFlag: v => { isSequentialRunning = v; } });
 }
+// ==========================================
+// 每日自动流水线：重置今日 → 扫描全部 → 串行领取
+// 用日期键保证每天/每个浏览器只跑一次；跨标签页共享，不会重复重置。
+// ==========================================
+const pipelineToday = () => new Date(Date.now() + 8 * HOUR).toISOString().slice(0, 10);
+function shouldRunDailyPipeline() {
+    if (GM_getValue(AUTO_PIPELINE_ENABLED, true) !== true) return false;
+    if (isAutoOpenedTab() || isScriptOpenedTab()) return false;
+    if ([DASHBOARD_HASH, CLAIM_HASH, DETECT_HASH, PUMPKIN_HASH].includes(location.hash)) return false;
+    if (document.visibilityState !== 'visible') return false;
+    return GM_getValue(DAILY_PIPELINE_DATE_KEY, '') !== pipelineToday();
+}
+function scheduleDailyPipeline() {
+    if (!shouldRunDailyPipeline()) return false;
+    setTimeout(() => runDailyPipeline(false), 2000);
+    return true;
+}
+async function runDailyPipeline(force = false) {
+    if (!force && !shouldRunDailyPipeline()) return;
+    if (isTaskLocked() || isAutoScanRunning || isSequentialRunning) {
+        log('[Pipeline] 已有任务在运行，30 秒后重试');
+        setTimeout(() => runDailyPipeline(force), 30 * 1000);
+        return;
+    }
+    try {
+        pipelineStage = '重置今日';
+        showToast('🤖 每日流水线：重置今日');
+        resetAllStatuses();
+        GM_setValue(DAILY_PIPELINE_DATE_KEY, pipelineToday());
+        renderStats();
+
+        pipelineStage = '扫描全部';
+        showToast('🔍 每日流水线：扫描全部');
+        await startAutoScan(true);
+
+        pipelineStage = '串行领取';
+        showToast('▶ 每日流水线：串行领取');
+        await startAllSequential();
+
+        pipelineStage = '';
+        renderStats();
+        showToast('✅ 每日流水线完成');
+        log('[Pipeline] 完成：重置 → 扫描 → 串行领取');
+    } catch (e) {
+        pipelineStage = '';
+        renderStats();
+        logError('[Pipeline] 失败', e && (e.stack || e.message) || e);
+        showToast(`❌ 每日流水线失败：${(e && e.message) || e}`);
+    }
+}
+
 async function startAllParallel() {
     if (isSequentialRunning || isAutoScanRunning) { alert('其它任务正在运行中'); return; }
     if (!tryAcquireTaskLock('parallel')) {
@@ -3504,6 +3678,13 @@ function ensurePanelCss() {
             display: none; align-items: center; justify-content: center; min-width: 20px;
         }
         #pt-dashboard-root.collapsed[data-badge]:not([data-badge=""])::before { display: flex; }
+        /* 可拖动定位：只覆盖 right/bottom，避免和面板默认定位互相打架 */
+        #pt-dashboard-root.pt-dragged,
+        #pt-dashboard-root.pt-dragged.collapsed {
+            left: var(--pt-x) !important; top: var(--pt-y) !important;
+            right: auto !important; bottom: auto !important;
+        }
+        #pt-dashboard-root.collapsed #pt-header { touch-action: none; }
         .btn-copy-log { cursor: pointer; color: #82aaff; margin-left: 4px; }
     `;
     (document.head || document.documentElement).appendChild(st);
@@ -3519,7 +3700,8 @@ function mountPanel() {
     const filled = tpl
         .replace(/\{\{\s*TODAY\s*\}\}/g, getSiteToday(HOST))
         .replace(/\{\{\s*TOGGLE_ICON\s*\}\}/g, collapsedNow ? '▸' : '▾')
-        .replace(/\{\{\s*AUTO_SCAN_CHECKED\s*\}\}/g, GM_getValue(AUTO_SCAN_ENABLED, true) === true ? 'checked' : '');
+        .replace(/\{\{\s*AUTO_SCAN_CHECKED\s*\}\}/g, GM_getValue(AUTO_SCAN_ENABLED, true) === true ? 'checked' : '')
+        .replace(/\{\{\s*PIPELINE_CHECKED\s*\}\}/g, GM_getValue(AUTO_PIPELINE_ENABLED, true) === true ? 'checked' : '');
     const box = document.createElement('div');
     box.innerHTML = filled;
     let root = box.querySelector('#pt-dashboard-root');
@@ -3529,7 +3711,64 @@ function mountPanel() {
         while (box.firstChild) root.appendChild(box.firstChild);
     }
     document.body.appendChild(root);
+    applyPanelPosition(root);
     return root;
+}
+
+let suppressHeaderClickUntil = 0;
+function clampPanelPos(root, x, y) {
+    const w = root.classList.contains('collapsed') ? 56 : Math.min(root.offsetWidth || 660, window.innerWidth - 16);
+    const h = root.classList.contains('collapsed') ? 56 : Math.min(root.offsetHeight || 480, Math.round(window.innerHeight * 0.85));
+    return {
+        x: Math.max(8, Math.min(x, window.innerWidth - w - 8)),
+        y: Math.max(8, Math.min(y, window.innerHeight - h - 8)),
+    };
+}
+function setPanelPosition(root, x, y) {
+    const pos = clampPanelPos(root, x, y);
+    root.classList.add('pt-dragged');
+    root.style.setProperty('--pt-x', `${Math.round(pos.x)}px`);
+    root.style.setProperty('--pt-y', `${Math.round(pos.y)}px`);
+    return pos;
+}
+function applyPanelPosition(root) {
+    const pos = GM_getValue(PANEL_POS_KEY, null);
+    if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
+    setPanelPosition(root, pos.x, pos.y);
+}
+function enablePanelDrag(root, header) {
+    if (!header || header.dataset.ptDragReady) return;
+    header.dataset.ptDragReady = '1';
+    let dragging = false, moved = false, startX = 0, startY = 0, originX = 0, originY = 0;
+    header.addEventListener('pointerdown', e => {
+        if (!root.classList.contains('collapsed')) return;
+        if (e.target.closest('button,input,label')) return;
+        dragging = true; moved = false;
+        startX = e.clientX; startY = e.clientY;
+        const rect = root.getBoundingClientRect();
+        originX = rect.left; originY = rect.top;
+        try { header.setPointerCapture(e.pointerId); } catch (err) {}
+        e.preventDefault(); e.stopPropagation();
+    });
+    header.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - startX, dy = e.clientY - startY;
+        if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+        setPanelPosition(root, originX + dx, originY + dy);
+    });
+    const finish = e => {
+        if (!dragging) return;
+        dragging = false;
+        try { header.releasePointerCapture(e.pointerId); } catch (err) {}
+        if (moved) {
+            const rect = root.getBoundingClientRect();
+            GM_setValue(PANEL_POS_KEY, { x: rect.left, y: rect.top });
+            suppressHeaderClickUntil = Date.now() + 400;
+            e.stopPropagation();
+        }
+    };
+    header.addEventListener('pointerup', finish);
+    header.addEventListener('pointercancel', finish);
 }
 
 async function openYusceneTab(mode) {
@@ -3590,6 +3829,16 @@ async function onPanelClick(e) {
     }
 }
 
+function updateDiagLegend(root = document) {
+    const box = root.querySelector ? root.querySelector('#pt-diag-legend') : document.getElementById('pt-diag-legend');
+    if (!box) return;
+    const common = ['NEED_LOGIN', 'LOGIN_PAGE', 'HTTP_403', 'HTTP_404', 'HTTP_429', 'MAINTENANCE_PAGE', 'CF_BLOCKED', 'SSL_CIPHER', 'NET_TIMEOUT', 'NET_CONN'];
+    box.innerHTML = `<b>诊断码：</b>` + common.map(code => {
+        const d = DIAG_CODES[code];
+        return `<span title="${escapeHtml(d.desc)}">${escapeHtml(code)} ${escapeHtml(d.short)}</span>`;
+    }).join('') + `<span title="完整含义见各站状态标签的悬浮提示">更多…</span>`;
+}
+
 function renderDashboard() {
     try {
         if (!document.body) return;
@@ -3598,6 +3847,9 @@ function renderDashboard() {
         const $ = id => root.querySelector('#' + id);
         const collapsed = GM_getValue(COLLAPSE_KEY, true) === true;
         root.classList.toggle('collapsed', collapsed);
+        applyPanelPosition(root);
+        const header = $('pt-header') || root.querySelector('.pt-header');
+        enablePanelDrag(root, header);
         const toggleBtn = $('pt-toggle') || root.querySelector('.pt-toggle');
         const dateEl = $('pt-date') || root.querySelector('.pt-sub');
         const setToggleIcon = c => { if (toggleBtn) toggleBtn.textContent = c ? '▸' : '▾'; };
@@ -3605,25 +3857,36 @@ function renderDashboard() {
         setToggleIcon(collapsed);
         const autoBox = $('pt-toggle-autoscan');
         if (autoBox) autoBox.checked = GM_getValue(AUTO_SCAN_ENABLED, true) === true;
+        const pipelineBox = $('pt-toggle-pipeline');
+        if (pipelineBox) pipelineBox.checked = GM_getValue(AUTO_PIPELINE_ENABLED, true) === true;
         const toggleCollapse = () => {
             const c = root.classList.toggle('collapsed');
             setToggleIcon(c);
             GM_setValue(COLLAPSE_KEY, c);
         };
-        $('pt-header')?.addEventListener('click', e => {
+        header?.addEventListener('click', e => {
+            if (Date.now() < suppressHeaderClickUntil) return;
             if (e.target.closest('button,input,label')) return;
             toggleCollapse();
         });
         toggleBtn?.addEventListener('click', e => { e.stopPropagation(); toggleCollapse(); });
         const on = (id, fn) => $(id)?.addEventListener('click', fn);
+        on('pt-btn-pipeline', () => runDailyPipeline(true));
         on('pt-btn-seq', startAllSequential);
         on('pt-btn-parallel', startAllParallel);
         on('pt-btn-scan', () => startAutoScan(false));
-        on('pt-btn-reset', () => { if (confirm('确定重置今日所有站点的领取状态？')) resetAllStatuses(); });
+        on('pt-btn-reset', () => {
+            if (confirm('确定重置今日所有站点的领取状态？')) {
+                GM_deleteValue(DAILY_PIPELINE_DATE_KEY);
+                resetAllStatuses();
+            }
+        });
         on('pt-btn-log', exportLogs);
         on('pt-btn-clearlog', () => { if (confirm('清空所有站点的本地日志？')) clearLogs(); });
         autoBox?.addEventListener('change', e => { e.stopPropagation(); GM_setValue(AUTO_SCAN_ENABLED, e.target.checked); });
+        pipelineBox?.addEventListener('change', e => { e.stopPropagation(); GM_setValue(AUTO_PIPELINE_ENABLED, e.target.checked); });
         root.addEventListener('click', onPanelClick);
+        updateDiagLegend(root);
         setupListeners();
         refreshUI();
     } catch (e) {
@@ -3637,7 +3900,7 @@ function setupListeners() {
     const refresh = refreshUI;
     const keys = new Set([...Object.keys(ALL_KNOWN_SITES), ...getAutoDemoted()].map(h => keyFor(h)));
     for (const k of [
-        PROMOTED_KEY, DEMOTED_KEY, AUTO_SCAN_ENABLED, AUTO_SCAN_TIME_KEY,
+        PROMOTED_KEY, DEMOTED_KEY, AUTO_SCAN_ENABLED, AUTO_PIPELINE_ENABLED, AUTO_SCAN_TIME_KEY,
         SPINWHEEL_NEXT_KEY, SPINWHEEL_LAST_REWARD_KEY,
         ATTENDANCE_LAST_CONFIRMED_KEY, ATTENDANCE_LAST_ATTEMPT_KEY, ATTENDANCE_LAST_REWARD_KEY,
         PUMPKIN_LAST_CLAIM_KEY, PUMPKIN_LAST_REWARD_KEY, PUMPKIN_RETIRED_KEY,
@@ -3738,6 +4001,8 @@ function actionHtmlFor(host, st, isPromoted) {
              ? `<span style="color:#7a6a5a;text-decoration:line-through">🎃 南瓜（已下线）</span>`
              : `<a href="#" data-open-yuscene="pumpkin">🎃 南瓜</a>`) +
             ` · <a href="#" data-retry="${host}">重试</a>`;
+    } else if (st.status === 'ssl') {
+        html = `<span style="color:#ff8a80">站点 TLS 故障</span> · <a href="#" data-retry="${host}">重试</a>`;
     } else if (st.status === 'auth') {
         html = `<a href="https://${host}/login" target="_blank">登录</a> · <a href="#" data-retry="${host}">重试</a>`;
     } else if (st.status === 'available') {
@@ -3757,10 +4022,10 @@ function actionHtmlFor(host, st, isPromoted) {
 }
 
 /** 站点表格行（活跃表 / 已停止表共用） */
-function rowHtml({ host, tag = '', failBadge = '', note = '', sub = '', cls, statusText, msg, actions }) {
+function rowHtml({ host, tag = '', failBadge = '', note = '', sub = '', cls, statusText, code = '', msg, actions }) {
     return `<tr>`
         + `<td><div class="host">${siteIconHtml(host)}<div class="host-body"><div class="host-name">${escapeHtml(host)}${tag}${failBadge}</div>${note}${sub}</div></div></td>`
-        + `<td class="${cls}">${statusText}</td>`
+        + `<td class="${cls}">${statusText}${code}</td>`
         + `<td class="msg">${msg}</td>`
         + `<td>${actions}</td>`
         + `</tr>`;
@@ -3794,7 +4059,7 @@ function renderTable() {
             ? `<span class="fail-badge" title="连续失败次数">⚠ ${failCount}/${AUTO_SCAN_CFG.failureThreshold}</span>` : '';
         return rowHtml({
             host, tag, failBadge, note,
-            cls: `st-${st.status}`, statusText: label, msg,
+            cls: `st-${st.status}`, statusText: label, code: diagCodeHtml(st), msg,
             actions: actionHtmlFor(host, st, isPromoted),
         });
     }).join('');
@@ -3810,6 +4075,7 @@ function computeScanBadge(st) {
         skip: ['无活动', 'negative'], timeout: ['超时', 'negative'], failed: ['失败', 'negative'],
         auth: ['未登录', 'warning'], available: ['有活动', 'positive'], already: ['已领', 'positive'],
         claimed: ['已领', 'positive'], notopen: ['未开放', 'warning'], maintenance: ['维护中', 'warning'],
+        ssl: ['SSL 故障', 'negative'],
     };
     const [text, color] = map[st.status] || [st.status, 'positive'];
     return `<span class="scan-badge ${color}">✓ ${dayLabel}已探测 (${text}) ${time}</span>`;
@@ -3837,7 +4103,7 @@ function renderInactive() {
         return rowHtml({
             host, tag, failBadge,
             sub: `<div style="margin-top:4px">${computeScanBadge(st)}</div>`,
-            cls: 'st-inactive', statusText: isPaused ? '🛠 维护中' : '💤 无活动', msg, actions,
+            cls: 'st-inactive', statusText: isPaused ? '🛠 维护中' : '💤 无活动', code: diagCodeHtml(st), msg, actions,
         });
     }).join('');
     const promotedCount = getPromoted().length, demotedCount = getAutoDemoted().length;
@@ -3862,6 +4128,7 @@ function renderStats() {
     if (sum) {
         const running = isSequentialRunning ? ' <span class="running">（串行领取中...）</span>' : '';
         const scanning = isAutoScanRunning ? ' <span class="running">（两阶段扫描中...）</span>' : '';
+        const pipeline = pipelineStage ? ` <span class="running">（🤖 流水线：${escapeHtml(pipelineStage)}...）</span>` : '';
         const lastTs = GM_getValue(AUTO_SCAN_TIME_KEY, 0);
         const scanInfo = lastTs
             ? ` · <span style="color:#9ccc65">上次扫描：${fmtAgo(lastTs)}</span>`
@@ -3899,7 +4166,12 @@ function renderStats() {
             const shown = authHosts.slice(0, 6).join('、') + (authHosts.length > 6 ? '…' : '');
             parts.push(` · <span style="color:#ff8a80">🔒 未登录 ${authHosts.length}：${escapeHtml(shown)}</span>`);
         }
-        sum.innerHTML = `活跃进度：${done} / ${hosts.length} （${Math.round(pct)}%）${running}${scanning}${scanInfo}${parts.join('')}`;
+        const problemHosts = hosts.filter(h => ['ssl', 'maintenance', 'failed', 'timeout'].includes(getSiteStatus(h).status));
+        if (problemHosts.length) {
+            const shown = problemHosts.slice(0, 6).join('、') + (problemHosts.length > 6 ? '…' : '');
+            parts.push(` · <span style="color:#ff8a80">⚠️ 异常 ${problemHosts.length}：${escapeHtml(shown)}</span>`);
+        }
+        sum.innerHTML = `活跃进度：${done} / ${hosts.length} （${Math.round(pct)}%）${running}${scanning}${pipeline}${scanInfo}${parts.join('')}`;
     }
     const badge = document.getElementById('pt-active-badge');
     if (badge) {
@@ -3923,7 +4195,7 @@ function renderStats() {
 }
 
 function toggleButtons(disabled) {
-    for (const id of ['pt-btn-seq', 'pt-btn-parallel', 'pt-btn-scan', 'pt-btn-reset']) {
+    for (const id of ['pt-btn-pipeline', 'pt-btn-seq', 'pt-btn-parallel', 'pt-btn-scan', 'pt-btn-reset']) {
         const el = document.getElementById(id);
         if (el) el.disabled = disabled;
     }
@@ -3936,6 +4208,12 @@ function openDashboard() {
 
 function registerPanelEntry() {
     GM_registerMenuCommand('📊 打开奖励控制面板', openDashboard);
+    GM_registerMenuCommand('🤖 立即执行每日流水线（重置→扫描→领取）', () => runDailyPipeline(true));
+    GM_registerMenuCommand('📍 重置悬浮球位置', () => {
+        GM_deleteValue(PANEL_POS_KEY);
+        renderDashboard();
+        showToast('悬浮球已回到右下角');
+    });
     GM_registerMenuCommand('📋 导出日志', exportLogs);
     GM_registerMenuCommand('🗑️ 清空日志', clearLogs);
     GM_registerMenuCommand('👁️ 切换：只看有活动/已领站点', () => {
@@ -4062,7 +4340,7 @@ async function runClaim() {
     }
     let result;
     try { result = await dispatchHandler(cfg); }
-    catch (e) { result = { status: 'failed', message: `异常：${e.message || e}` }; }
+    catch (e) { result = { status: STATUS.FAILED, code: 'UNKNOWN_ERROR', message: `异常：${e.message || e}` }; }
     finishClaim(result || { status: 'skip', message: '无处理结果' });
 }
 
@@ -4103,7 +4381,9 @@ async function main() {
         if (HOST === 'dirtybytes.net') setSiteStatus(HOST, await claimOnDirtyBytes());
         renderDashboard();
         if (HOST === 'yu-scene.net' && (location.pathname === '/' || location.pathname === '')) setupYuscenePumpkin();
-        return registerPanelEntry();
+        registerPanelEntry();
+        scheduleDailyPipeline();
+        return;
     }
     const cfg = ALL_KNOWN_SITES[HOST];
     const isUnit3DStyle = cfg && (cfg.handler === 'unit3d' || cfg.handler === 'infinityhd' || !cfg.handler);
@@ -4124,9 +4404,11 @@ async function main() {
     // czteam / seedcore 只能在脚本打开的领取标签里直接领取。用户手动打开站点首页时
     // 没有领取 hash，必须渲染面板交由用户控制，不能自动领取（否则还会被误关页面）。
     if ((HOST === 'czteam.me' || (cfg && cfg.handler === 'seedcore')) && isScriptOpenedTab()) return runClaim();
-    if (!isOnEventPage()) maybeAutoScan();
+    const pipelineDue = shouldRunDailyPipeline();
+    if (!isOnEventPage() && !pipelineDue) maybeAutoScan();
     renderDashboard();
     registerPanelEntry();
+    if (pipelineDue) scheduleDailyPipeline();
 }
 
 const _runMain = () => main().catch(e => logError('[Main] 未捕获异常', e && (e.stack || e.message) || e));

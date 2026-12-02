@@ -143,6 +143,50 @@ function createLogger({ tag = '[PT]', host = '', key = 'pt_debug_log_v2_', max =
 const NET_ERR_RE = /ERR_INVALID_RESPONSE|ERR_CONNECTION_RESET|ERR_CONNECTION_CLOSED|ERR_EMPTY_RESPONSE|net::ERR_/i;
 const isNetError = msg => NET_ERR_RE.test(String(msg || ''));
 
+/** 读取 GM_xmlhttpRequest 原始响应头（大小写不敏感） */
+function getResponseHeader(res, name) {
+    const raw = res && res.headers;
+    if (!raw) return '';
+    const lines = String(raw).split(/\r?\n/);
+    const prefix = String(name || '').toLowerCase() + ':';
+    for (const line of lines) {
+        const i = line.indexOf(':');
+        if (i < 0) continue;
+        if (line.slice(0, i + 1).toLowerCase() === prefix) return line.slice(i + 1).trim();
+    }
+    return '';
+}
+
+/** PT-depiler 风格：集中式 Cloudflare 拦截判定（header / 5xx / 403 关键字 / 挑战页） */
+function isCloudflareBlocked(res, html) {
+    if (!res) return null;
+    if (/^challenge$/i.test(getResponseHeader(res, 'cf-mitigated'))) {
+        return { code: 'CF_CHALLENGE_HEADER', message: '被 Cloudflare 质询拦截 (cf-mitigated: challenge)' };
+    }
+    if ([521, 522, 523].includes(res.status)) {
+        return { code: `CF_${res.status}`, message: `Cloudflare 无法连接源站 (HTTP ${res.status})` };
+    }
+    const text = String(html || '');
+    if (res.status === 403 && /Enable JavaScript and cookies to continue|Attention Required|Just a moment|cf-chl/i.test(text)) {
+        return { code: 'CF_403', message: '被 Cloudflare 403 拦截（需要验证浏览器）' };
+    }
+    if (/cf-browser-verification|cf_chl_|cf-challenge/i.test(text)) {
+        return { code: 'CF_CHALLENGE_PAGE', message: '被 Cloudflare 质询页拦截' };
+    }
+    return null;
+}
+
+/** 专用异常：业务层只按 code 分派，不再到处写正则 */
+class SiteError extends Error {
+    constructor(code, message) { super(message); this.name = 'SiteError'; this.code = code; }
+}
+class CFBlockedError extends SiteError {
+    constructor(message = '被 Cloudflare 拦截') { super('CF_BLOCKED', message); this.name = 'CFBlockedError'; }
+}
+class NeedLoginError extends SiteError {
+    constructor(message = '会话已过期，需要重新登录') { super('NEED_LOGIN', message); this.name = 'NeedLoginError'; }
+}
+
 async function fetchWithTimeout(url, options = {}, timeout = 5000, retries = 1) {
     for (let i = 0; i < retries; i++) {
         const ctrl = new AbortController();
@@ -182,6 +226,7 @@ function gmFetch(url, { timeout = 10000, method = 'GET', data = null, headers = 
                     ok: r.status >= 200 && r.status < 300,
                     status: r.status,
                     statusText: r.statusText || '',
+                    headers: r.headers || '',
                     finalUrl,
                     url: finalUrl,
                     redirected: finalUrl !== url,
@@ -237,18 +282,21 @@ function classifyHtml(html) {
     if (!html) return null;
     // 登录页必须先于 404：未登录时很多 UNIT3D 站把 /events 也返回登录页或 404，
     // 若先看 404 就会把"需登录"误报成 inactive（如 jme-reunit3d.de 的德语登录页）。
-    if (looksLikeLoginPage(html)) return { status: 'auth', message: '会话已过期 (登录页)' };
-    if (looksLike404(html)) return { status: 'inactive', message: '该站无活动页面 (404)' };
-    if (isMaintenancePage(html)) return { status: 'maintenance', message: '站点维护中' };
-    if (looksLikeCloudflareChallenge(html)) return { status: 'maintenance', message: '被 Cloudflare 拦截' };
+    if (looksLikeLoginPage(html)) return { status: 'auth', code: 'LOGIN_PAGE', message: '会话已过期 (登录页)' };
+    if (looksLike404(html)) return { status: 'inactive', code: 'HTML_404', message: '该站无活动页面 (404)' };
+    if (isMaintenancePage(html)) return { status: 'maintenance', code: 'MAINTENANCE_PAGE', message: '站点维护中' };
+    if (looksLikeCloudflareChallenge(html)) return { status: 'maintenance', code: 'CF_CHALLENGE', message: '被 Cloudflare 拦截' };
     return null;
 }
 
 /** HTTP 响应码 → 站点状态；正常响应返回 null（notFound=false 时不归类 404） */
 function httpStatusToResult(res, { auth = false, notFound = true } = {}) {
-    if (auth && (res.status === 401 || res.status === 403)) return { status: 'auth', message: `需要登录 (HTTP ${res.status})` };
-    if (notFound && res.status === 404) return { status: 'inactive', message: '该站无活动页面 (404)' };
-    if (res.status >= 500) return { status: 'maintenance', message: `服务器错误 (HTTP ${res.status})` };
+    if (auth && (res.status === 401 || res.status === 403)) {
+        return { status: 'auth', code: `HTTP_${res.status}`, message: `需要登录 (HTTP ${res.status})` };
+    }
+    if (res.status === 429) return { status: 'timeout', code: 'HTTP_429', message: '请求被限速 (HTTP 429)' };
+    if (notFound && res.status === 404) return { status: 'inactive', code: 'HTTP_404', message: '该站无活动页面 (404)' };
+    if (res.status >= 500) return { status: 'maintenance', code: `HTTP_${res.status}`, message: `服务器错误 (HTTP ${res.status})` };
     return null;
 }
 
@@ -337,6 +385,7 @@ return {
     isNetError, fetchWithTimeout, gmFetch, getCsrfToken,
     looksLikeLoginPage, looksLikeLoginResponse, looksLikeCloudflareChallenge, looksLike404,
     isMaintenancePage, isMaintenanceText, isMaintenanceBody, isOnLoginPageNow,
+    getResponseHeader, isCloudflareBlocked, SiteError, CFBlockedError, NeedLoginError,
     classifyHtml, httpStatusToResult,
     createLogger, tabRegistry, openTab, closeTab, spawnClaimTab,
 };
