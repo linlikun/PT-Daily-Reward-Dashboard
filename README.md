@@ -2,11 +2,11 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.28-blue)
+![version](https://img.shields.io/badge/version-11.0.29-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
-支持 **61 个站点**，覆盖 Unit3D 系活动页、以及十余个有独立玩法的站点（转盘、签到、南瓜、抽奖）。所有领取都在后台静默完成，不抢焦点、不打断你正在做的事。
+支持 **77 个站点**，覆盖 Unit3D 系活动页、以及二十余个有独立玩法的站点（转盘、签到、南瓜、抽奖、圣诞日历）。所有领取都在后台静默完成，不抢焦点、不打断你正在做的事。
 
 ---
 
@@ -92,35 +92,55 @@ Tampermonkey 菜单里还有几个排查用的开关：
 
 ## 支持的站点
 
-按处理器分为 16 类，共 61 个站点：
+按处理器分为 36 类，共 77 个站点：
 
 | 处理器 | 站点数 | 说明 |
 |---|---|---|
-| `unit3d` | 45 | Unit3D 系标准活动页（`/events`） |
+| `unit3d` | 40 | Unit3D 系标准活动页（`/events`） |
+| `unit3dspin` | 2 | NordicBytes / Peergarden：Livewire 每日转盘（$wire 直调，DOM 点击兜底） |
+| `ugiftform` | 2 | HomieHelpDesk / Luminarr：表单型礼物页 |
+| `majomadvent` | 1 | MajomParade 圣诞日历（固定 AJAX 协议，不开 tab） |
+| `alaadvent` | 1 | Alabala 32 天日历 |
+| `dbadvent` | 1 | DiabloTorrent da-door 日历 |
+| `bbadvent` | 1 | Bitbazis 3D 日历 |
+| `tmadvent` | 1 | TorrentMasters 日历 |
+| `punckadvent` | 1 | Punck-Tracker 日历 |
+| `bigcoreadvent` | 1 | BigCore 日历 |
+| `meseadvent` | 1 | Mese-Vilag 日历 |
+| `happypadvent` | 1 | HappyFappy 日历 |
+| `c411calendar` | 1 | C411 日历 |
+| `bhowedvent` | 1 | Bithorlo 圣诞日历 |
+| `fipadvent` | 1 | FileiPlay 日历 |
+| `gfadvent` | 1 | Generation-Free 圣诞日历 |
+| `aftershockadvent` | 1 | Aftershock 圣诞日历（`/aven.php`，12/1–12/24） |
+| `shadowgift` | 1 | ShadoW：每日礼物 + 降临节日历双任务 |
+| `retrotoon` | 1 | RetroToon 每日签到（`/attendance.php`）+ 圣诞日历（`/advent.php`） |
+| `seedcore` | 1 | SeedCore 气泡/日期玩法 |
+| `czteam` | 1 | CZTeam 每日礼物 |
+| `dirtybytes` | 1 | DirtyBytes 每日连续签到 |
+| `digitalcore` | 1 | DigitalCore 积分签到 |
 | `infinityhd` | 1 | InfinityHD 定制活动页 |
 | `v3x` | 1 | V3X：签到 + 转盘直接调用 `api.v3x.club` |
-| `shadowgift` | 1 | ShadoW：每日礼物 API（从 message 中提取奖励数量） |
-| `unit3dspin` | 2 | NordicBytes / Peergarden：Livewire 每日转盘（$wire 直调，DOM 点击兜底） |
-| `digitalcore` | 1 | DigitalCore 积分签到 |
-| `dirtybytes` | 1 | DirtyBytes 每日连续签到 |
-| `czteam` | 1 | CZTeam 每日礼物 |
-| `seedcore` | 1 | SeedCore 气泡/日期玩法 |
-| `retrotoon` | 1 | RetroToon 每日签到（`/attendance.php`）+ 圣诞日历（`/advent.php`） |
-| `aftershockadvent` | 1 | Aftershock 圣诞日历（`/aven.php`，12/1–12/24） |
 | `spinwheel` | 1 | 0DayFiles：签到 + 转盘 + 圣诞倒数礼物三任务（12/1–12/27） |
 | `yuscene_spinwheel` | 1 | YUSCENE：转盘 + 万圣节南瓜双任务 |
-| `polishtorrent` | 1 | PolishTorrent 转盘 |
-| `myfunzone` | 1 | MyFunZone 转盘 |
+| `polishtorrent` | 1 | PolishTorrent 转盘 + 每日奖励 |
+| `myfunzone` | 1 | MyFunZone 转盘 + 每日奖励 |
 | `filelist` | 1 | FileList 转盘 |
+| `docspediawheel` | 1 | Docspedia 转盘 |
+| `vmfspin` | 1 | Vietmedia 转盘 |
+| `otwspin` | 1 | OldToons 每日奖励 + 转盘 |
+| `cjadvent` | 1 | ClearJav 自制 31 天日历 |
+| `htadvent` | 1 | HunTorrent 24 天 door 日历 |
+| `hdtgift` | 1 | HDTurk 每日礼物盒 |
 
 <details>
 <summary>展开完整站点列表</summary>
 
-**Unit3D 系（45）**
-3dvault.org · bitporn.eu · capybarabr.com · clearjav.com · darkpeers.org · dreadvault.org · eiga.moi · emu-warez.com · f1carreras.xyz · gemini-tracker.org · generation-free.org · hd-united.vn · hellenic-hd.cc · homiehelpdesk.net · immortuos.life · itatorrents.xyz · jme-reunit3d.de · lat-team.com · luminarr.me · malayabits.cc · midnightscene.cc · nirvana.li · nordicq.org · oldtoons.world · onlyencodes.cc · podzemlje.net · portugas.org · rastastugan.org · reelflix.cc · retro-movies.club · samaritano.cc · seedpool.org · sextorrent.myds.me · shareisland.org · skipthecommercials.xyz · torrent.desi · torrenteros.org · torrentland.li · tracker.milnueve.cc · tracker.teamflix.cc · tracker.vietmediaf.store · turkseed.com · upload.cx · upscalevault.com · znth.cx
+**Unit3D 系（40）**
+3dvault.org · bitporn.eu · capybarabr.com · darkpeers.org · dreadvault.org · eiga.moi · emu-warez.com · f1carreras.xyz · gemini-tracker.org · hd-united.vn · hellenic-hd.cc · immortuos.life · itatorrents.xyz · jme-reunit3d.de · lat-team.com · malayabits.cc · midnightscene.cc · nirvana.li · nordicq.org · onlyencodes.cc · podzemlje.net · portugas.org · rastastugan.org · reelflix.cc · retro-movies.club · samaritano.cc · seedpool.org · sextorrent.myds.me · shareisland.org · skipthecommercials.xyz · thorhub.eu · torrent.desi · torrenteros.org · torrentland.li · tracker.milnueve.cc · tracker.teamflix.cc · turkseed.com · upload.cx · upscalevault.com · znth.cx
 
-**独立玩法（16）**
-0dayfiles.net · aftershock.hu · czteam.me · digitalcore.club · dirtybytes.net · filelist.io · infinityhd.net · myfunzone.org · nordicbytes.org · peergarden.org · polishtorrent.top · retrotoon.world · seedcore.net · shadow.vip3ra.org · v3x.club · yu-scene.net
+**独立玩法（37）**
+0dayfiles.net · aftershock.hu · alabala.net · bigcore.eu · bitbazis.net · bithorlo.site · c411.org · clearjav.com · czteam.me · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retrotoon.world · seedcore.net · shadow.vip3ra.org · torrentmasters.org · tracker.vietmediaf.store · v3x.club · yu-scene.net
 
 </details>
 
@@ -130,10 +150,11 @@ Tampermonkey 菜单里还有几个排查用的开关：
 PT-Daily-Reward-Dashboard/
 ├── PT-Daily-Reward-Dashboard.js   # 主脚本（安装这个）
 ├── README.md
-└── dist/                          # 通过 @resource 加载的静态资源
+└── dist/                          # 通过 @resource / @require 加载的静态资源
     ├── pt-core.js                 # 公共工具库（@require 引入）
+    ├── pt-config.js               # 站点配置外置（SITE_OVERRIDES / 时区 / 暂停）
     ├── dashboard.css              # 面板样式
-    ├── dashboard.html             # 面板结构
+    ├── dashboard.tpl              # 面板结构（HTML 片段）
     ├── sites.json                 # 站点表：域名 → 处理器
     ├── inactive.json              # 已下线/无活动站点
     └── timezone.json              # 站点时区表
@@ -161,7 +182,7 @@ Unit3D 系的站默认走 `/events`，如果活动页路径不同，加上 `rewa
 }
 ```
 
-站点改名时，脚本里的 `SITE_OVERRIDES` 可以在不改 `sites.json` 的情况下临时覆盖或下线旧域名：
+站点改名时，脚本里的 `SITE_OVERRIDES` 可以在不改 `sites.json` 的情况下临时覆盖或下线旧域名。它已外置到 `dist/pt-config.js`：
 
 ```js
 const SITE_OVERRIDES = {
@@ -185,7 +206,7 @@ const SITE_OVERRIDES = {
 
 ### 站点维护
 
-已知在维护的站点，在脚本的 `SITE_PAUSED` 里加一行，暂停期内完全不探测：
+已知在维护的站点，在 `dist/pt-config.js` 的 `SITE_PAUSED` 里加一行，暂停期内完全不探测：
 
 ```js
 const SITE_PAUSED = {
@@ -225,6 +246,46 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.29
+本次为 12/05–12/07 三批本地适配的统一发版，共 55 项改动合并为一条。以下按主题归并：
+
+**新增站点与玩法（16 项）**
+- 新增圣诞日历 / 活动页适配：`oldtoons.world/events/13`、`thorhub.eu/events/2`、`clearjav.com/events/9`（自制 31 天）、`huntorrent.org/advent`（24 天 door）、`bitbazis.net/advent/naptar.php`（3D）、`diablotorrent.net/advent`（da-door）、`shadow.vip3ra.org/advent-calendar`（降临节日历，与已有每日礼物双任务并行）、`bithorlo.site`、`fileiplay.org`、`c411.org`、`happyfappy.net`、`mese-vilag.net`、`bigcore.eu`、`punck-tracker.net`、`torrentmasters.org`、`alabala.net`（32 天）
+- 新增 `hdturk.club` 每日礼物盒（Hediye Kutusu → POST `/giftbox/claim`），并修复其登录态误报
+- `nordicq.org/events/1` 奖励解析修正：12/5 应为 3 Freeleech Tokens（此前误读成 12/1 的 5 FL）
+- 站点数由 61 增至 77，处理器由 16 类增至 36 类
+
+**领取协议修复（8 项）**
+- 405 根因修复：`midnightscene.cc`、`clearjav.com`、`homiehelpdesk.net`、`luminarr.me`、`generation-free.org`、`yu-scene.net` 的 Laravel 表单跨站 POST 被 `SameSite=Lax` 拦为 405。改为识别 405 后降级为**同源 tab 领取**，并补 `X-CSRF-TOKEN` 头
+- `yu-scene.net` 日历领取成功却显示未领（服务端日被活动文案日期污染），且点转盘误跳 `/events/10`；现在只采信日历 `.door--today` 的 `#dN`，转盘固定直达 `/prize-wheel`
+- `diablotorrent.net` 把 12/5 当成 12/6 已领（抓了第一个 `is-open` 历史门）；改为按服务端 `.is-today` 的 `data-day` 精确定位今日门
+- `bithorlo.site` 网页已领但面板显示"冷却中/跳过"（冷却分支直接 skip 不读页面）；改为冷却时先只读页面核实服务端状态
+
+**日历解析稳健性（7 项）**
+- 五站（mese-vilag / bigcore / punck-tracker / torrentmasters / bitbazis）"已领却显示未领/领取中"：根因是 `noteServerDay('#dN')` 让日期键被写成 `#d6`，而判定用 `YYYY-MM-DD` 严格比较。改为统一写本地日期，并在探测入口自动清理历史 `#dN` 错误键，老用户无需手动重置
+- 排查全部 15 个日历解析函数，修正 3 处"靠 DOM 顺序挑门"的解析（bithorlo / Unit3D `--today-claimed` 兜底 / UG 礼物页），改为**按日号取最大**，门 DOM 乱序不再误读历史奖励
+- 顺带修复中文日历标题 `12月7日` 的日号解析（原正则要求数字前有空格，中文界面会漏）
+
+**时区与日界（4 项）**
+- 引入统一的服务端日观测层（`noteServerDay` / `dayDone` / `markDayDone`），22 个 handler 的"今日已领"判定改用站点时区基准；服务端日早于本地今天时不再误判为已领
+- 每个 UTC 日自动"轻量重置今日"，取代手动重置；匈牙利日历系在前置短路命中时仍读页面复核
+- `reconcileDayStateAll()` 每日清理日期键与状态缓存，保留失败冷却
+
+**重试与限流（6 项）**
+- 分级重试冷却：临时失败 5 分钟短冷却、每日 3 次快速重试，第 4 次回落 30 分钟；25 处冷却判断与 62 处 attempt 写入统一改造
+- `0dayfiles.net` 站点故障每日探测上限 3 → 2 次
+- `dirtybytes.net` / `digitalcore.club` 每日仅 1 次登录奖励，领到后 24h 内不再重复探测
+- `retrotoon.world` 签到 + 圣诞日历两项都完成后 24h 内不再重复探测
+- `peergarden.org` / `nordicbytes.org` 转盘 24h 锁改为 15 分钟复查（当天追加的转盘次数不再被挡住），服务端明确无次数才拉长到 2 小时
+
+**UI 与架构重构（12 项）**
+- 面板重构为**沉浸式大面板 + 浮层双模式**，新增统计卡、搜索、状态筛选与诊断折叠区；单站渲染异常互相隔离
+- 状态脚注去重：`claimed` / `already` 不再重复一行复述
+- `polishtorrent.top` / `myfunzone.org` 每日奖励与转盘拆成两个独立入口，后台并行探测并分别写入子状态；没有每日奖励时显示"没有"而非"未单独探测"
+- `shareisland.org` / `seedcore.net` 多任务结果按任务留档并汇总，UI 不再互相覆盖（此前只显示最后一项的奖励）
+- 整体重构：站点配置外置到新增的 `dist/pt-config.js`（`SITE_OVERRIDES` / 时区 / 暂停），合并 `giftCell` / `makeHasTask` 等通用工厂，压缩重复代码
+- CDN 资源版本号同步为 `?v=11.0.29`（含新增的 `dist/pt-config.js`）
 
 ### 11.0.28
 - 新增 `nordicbytes.org/games/calendar` 圣诞日历领取：接在原有每日转盘之后串行执行，识别 Vue 组件的 `Open door N` 按钮，按 `:opened-days` / `.calendar-tile.is-opened` 与中奖列表确认结果并解析奖励
