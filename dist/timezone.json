@@ -23,6 +23,7 @@
   "lat-team.com":              "America/Santiago",
   "torrentland.li":            "Europe/Rome",
   "torrenteros.org":           "Europe/Madrid",
+  "torrentmasters.pro":        "Europe/Budapest",
   "tracker.milnueve.cc":       "Europe/Madrid",
   "portugas.org":              "Europe/Lisbon",
   "polishtorrent.top":         "Europe/Warsaw",
@@ -41,7 +42,6 @@
   "mese-vilag.net":             "Europe/Budapest",
   "bigcore.eu":                 "Europe/Budapest",
   "punck-tracker.net":          "Europe/Budapest",
-  "torrentmasters.org":         "Europe/Budapest",
   "majomparade.eu":             "Europe/Budapest",
   "generation-free.org":        "Europe/Paris",
   "luminarr.me":                "UTC",
@@ -54,5 +54,6 @@
   "shadow.vip3ra.org":           "Europe/Bucharest",
   "huntorrent.org":              "Europe/Budapest",
   "bitbazis.net":                 "Europe/Budapest",
-  "diablotorrent.net":            "UTC"
+  "diablotorrent.net":            "UTC",
+  "dasunerwartete.biz":          "Europe/Berlin"
 }

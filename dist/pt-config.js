@@ -8,6 +8,10 @@ var PT_CONFIG = (function () {
     'use strict';
 
     const SITE_OVERRIDES = {
+        // bitporn.eu 2026-12-13 改 SvelteKit 新架构，旧 UNIT3D 适配作废：走 /api/daily 签到。
+        'bitporn.eu': { handler: 'bitporndaily', rewardPath: '/arcade/daily' },
+        // znth.cx 活动在 /giveaways/7，/events 为 404；本地兜底防 CDN sites.json 滞后
+        'znth.cx': { handler: 'unit3d', rewardPath: '/giveaways' },
         // emuwarez 2026-11 换域名：旧域名下线，新域名沿用 unit3d 的 /events
         'emuwarez.com': null,
         'emu-warez.com': { handler: 'unit3d', rewardPath: '/events' },
@@ -53,8 +57,9 @@ var PT_CONFIG = (function () {
         'mese-vilag.net': { handler: 'meseadvent', rewardPath: '/adventinaptar.php' },
         'bigcore.eu': { handler: 'bigcoreadvent', rewardPath: '/adventinaptar.php' },
         'punck-tracker.net': { handler: 'punckadvent', rewardPath: '/adventinaptar.php' },
-        // torrentmasters.org 同一套匈牙利日历脚本，但入口是 /advent/（kat=yes&day=N，无 CSRF）。
-        'torrentmasters.org': { handler: 'tmadvent', rewardPath: '/advent/' },
+        // 2026-12-12：torrentmasters.org 关停（/advent/ 实测 HTTP 503），圣诞日历迁至 torrentmasters.pro。
+        // 同一套匈牙利日历脚本，入口 /advent/（kat=yes&day=N，无 CSRF）；旧域名不再出现在活跃表。
+        'torrentmasters.pro': { handler: 'tmadvent', rewardPath: '/advent/' },
         // bitbazis.net 是同一套匈牙利日历脚本的 3D 版本：展示页 /advent/naptar.php，
         // 领取仍 POST /adventinaptar.php（kat=yes&day=N），已领状态在 #advent-state JSON 的 claims 里。
         'bitbazis.net': { handler: 'bbadvent', rewardPath: '/advent/naptar.php' },
@@ -71,9 +76,10 @@ var PT_CONFIG = (function () {
         // 当天卡片是 .events__prize-icon--today-unclaimed + form POST /giveaways/N/claims（_token）。
         'luminarr.me': { handler: 'ugiftform', rewardPath: '/giveaways/3' },
         'homiehelpdesk.net': { handler: 'ugiftform', rewardPath: '/giveaways/8' },
-        // bithorlo.site 圣诞日历：首页 #bho-advent 的 <details> 折叠块，每格是
+        // bithorlo.site 圣诞日历：真实入口是 /index/#bho-advent（不是 /），
+        // 首页 #bho-advent 的 <details> 折叠块，每格是
         // POST /api/bho-winter.php 的原生表单（csrf + action=claim + day），没有独立 JSON API。
-        'bithorlo.site': { handler: 'bhowedvent', rewardPath: '/' },
+        'bithorlo.site': { handler: 'bhowedvent', rewardPath: '/index/' },
         // fileiplay.org 圣诞日历：/advent/christmas-2026 是独立活动页（不是 UNIT3D /events），
         // 领取走 JSON API POST /advent/christmas-2026/claim，body {"day":N} + X-CSRF-TOKEN。
         'fileiplay.org': { handler: 'fipadvent', rewardPath: '/advent/christmas-2026' },
@@ -86,6 +92,16 @@ var PT_CONFIG = (function () {
         // 领取走 JSON API POST /giftbox/claim（空 body + X-CSRF-TOKEN），
         // 回执形如 {"ok":true,"type":"bonus","label":"18,310 puan"}。
         'hdturk.club': { handler: 'hdtgift', rewardPath: '/' },
+        // dasunerwartete.biz 圣诞日历：/weih.php 24 扇门 DOM 乱序，当天门号=柏林日期，
+        // 领取走原生表单 POST weih.php（csrf_token + tor=门号），回执为空需回读 is-opened。
+        'dasunerwartete.biz': { handler: 'duadvent', rewardPath: '/weih.php' },
+        // samaritano.cc 的 /events/14 是「Raspadinha Samaritano」刮刮卡（有效期 2026-01-28 ~ 2030-01-30，
+        // 每天都会被当成「今日活动」）。它不是奖励格：页面 302 到站点自己的游戏页 /raspadinha，
+        // 每打开一次就触发一次登录 → 反复登录 → 站点限制。
+        // 长期跳过 /events/14；/events/60（Loteria Semanal）是正常奖励，照常参与。
+        // rewardPath: '/events' 让页内导航直接读活动列表（列表已过滤掉刮刮卡），
+        // 不会再靠 autoDetectRewardPath 打分把 /events/14 捡回来。
+        'samaritano.cc': { handler: 'unit3d', rewardPath: '/events', skipEventPaths: ['/events/14'] },
     };
 
     // 时区同理：CDN 的 timezone.json 还没刷新时，按站点本地午夜判定当日门。
@@ -99,7 +115,7 @@ var PT_CONFIG = (function () {
         'mese-vilag.net': 'Europe/Budapest',
         'bigcore.eu': 'Europe/Budapest',
         'punck-tracker.net': 'Europe/Budapest',
-        'torrentmasters.org': 'Europe/Budapest',
+        'torrentmasters.pro': 'Europe/Budapest',
         'infinityhd.net': 'UTC',
         // v3x.club 降临节日历页明确按巴黎时间 12/1–24 开格，expected 用当天巴黎日期。
         'v3x.club': 'Europe/Paris',
@@ -128,6 +144,8 @@ var PT_CONFIG = (function () {
         // hdturk.club 为土耳其语站，参照同地区 turkseed.com 使用 Europe/Istanbul；
         // 材料未给出礼物盒重置时刻，实际已领状态以服务端回执为准。
         'hdturk.club': 'Europe/Istanbul',
+        // dasunerwartete.biz 德语站，圣诞日历当天门按中欧时间（柏林）日期。
+        'dasunerwartete.biz': 'Europe/Berlin',
         // shadow.vip3ra.org 为罗马尼亚站（罗马尼亚国庆/圣尼古拉节日文案）。
         // 日历当天格由服务端 data-state="today" 标记，实际以页面为准；日期键用罗马尼亚本地日兜底。
         'shadow.vip3ra.org': 'Europe/Bucharest',
@@ -144,7 +162,11 @@ var PT_CONFIG = (function () {
 
     // 维护中站点：until 之前完全不探测（不占扫描时间、不计失败），到期自动回到常规探测
     // oldtoons.world 2026-11-24 已恢复正常（活动页可领取），移除维护暂停并恢复常规扫描
-    const SITE_PAUSED = {};
+    // 0dayfiles.net 2026-12-10 起 DNS 无法解析（连续多日），暂停 30 天避免每轮白等超时；
+    // 到期后自动恢复常规探测，若届时 DNS 仍不通会再次被自动降级。
+    const SITE_PAUSED = {
+        '0dayfiles.net': { until: Date.now() + 30 * 24 * 60 * 60 * 1000, reason: 'DNS 无法解析，站点故障（2026-12-10 起暂停 30 天）' },
+    };
 
     return { SITE_OVERRIDES, SITE_TIMEZONE_OVERRIDES, SITE_PAUSED };
 })();

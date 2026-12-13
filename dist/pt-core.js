@@ -75,7 +75,16 @@ function createLogger({ tag = '[PT]', host = '', key = 'pt_debug_log_v2_', max =
                     log(`[Net] ${method} ${url} → ${res.status}  (${(performance.now() - t0).toFixed(0)}ms)`);
                     return res;
                 }).catch(err => {
-                    error(`[Net] ${method} ${url} → FAILED: ${err.message} (${(performance.now() - t0).toFixed(0)}ms)`);
+                    const msg = String((err && err.message) || 'network');
+                    // 页面卸载/导航时 abort 的自身请求（常见于 SPA 批量请求、URL 为空）是噪音，
+                    // 不是领取失败；降为 info，避免刷屏 ERROR 干扰真实错误判断。
+                    if (/aborted|AbortError/i.test(msg)) {
+                        log(`[Net] ${method} ${url} → aborted (${(performance.now() - t0).toFixed(0)}ms)`);
+                    } else {
+                        // [Net] 只 hook 页面自身 fetch/XHR（脚本请求走 GM_xmlhttpRequest），
+                        // 页面音频代理/埋点失败不代表领取失败，降为 warn 避免刷屏 ERROR。
+                        warn(`[Net] ${method} ${url} → FAILED: ${msg} (${(performance.now() - t0).toFixed(0)}ms)`);
+                    }
                     throw err;
                 });
             };
