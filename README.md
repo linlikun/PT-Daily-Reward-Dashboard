@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.30-blue)
+![version](https://img.shields.io/badge/version-11.0.31-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -142,7 +142,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 3dvault.org · capybarabr.com · darkpeers.org · dreadvault.org · eiga.moi · emu-warez.com · f1carreras.xyz · gemini-tracker.org · hd-united.vn · hellenic-hd.cc · immortuos.life · itatorrents.xyz · jme-reunit3d.de · lat-team.com · malayabits.cc · midnightscene.cc · nirvana.li · nordicq.org · onlyencodes.cc · podzemlje.net · portugas.org · rastastugan.org · reelflix.cc · retro-movies.club · samaritano.cc · seedpool.org · sextorrent.myds.me · shareisland.org · skipthecommercials.xyz · thorhub.eu · torrent.desi · torrenteros.org · torrentland.li · tracker.milnueve.cc · tracker.teamflix.cc · turkseed.com · upload.cx · upscalevault.com · znth.cx
 
 **独立玩法（39）**
-0dayfiles.net · aftershock.hu · alabala.net · bigcore.eu · bitbazis.net · bithorlo.site · bitporn.eu · c411.org · clearjav.com · czteam.me · dasunerwartete.biz · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retrotoon.world · seedcore.net · shadow.vip3ra.org · torrentmasters.pro · tracker.vietmediaf.store · v3x.club · yu-scene.net
+0dayfiles.net · aftershock.hu · alabala.net · bigcore.eu · bitbazis.net · bitporn.eu · c411.org · clearjav.com · czteam.me · dasunerwartete.biz · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retrotoon.world · seedcore.net · shadow.vip3ra.org · torrentmasters.pro · tracker.vietmediaf.store · v3x.club · yu-scene.net · zcore.hu
 
 </details>
 
@@ -248,6 +248,37 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.31
+12/14–12/15 本地攒批的 16 项改动压缩为一个版本统一发版。站点数 78、处理器 38 类不变。按主题归并：
+
+**站点迁移与签到冷却回读（3 项）**
+- `bithorlo.site` 域名迁移至 `zcore.hu`（圣诞日历协议未变）：脚本常量、探针、面板、@match、`dist/{sites,timezone}.json`、`pt-config.js` 全部切新域，旧域状态一次性迁移清理，历史领取键保留
+- `midnightscene.cc` 每日签到 / 降临节双活动已签却因冷却直接跳过、面板恒显示未领：冷却时改为只读回读服务端，确实已领即补写日期键并报「今日已领」，回读异常仍不重复 POST
+- `yu-scene.net` 降临节日历已领却显示未领：把冷却检查从读页之前移到确认服务端仍未领之后，冷却中仍先回读、已领即写键返回，只有真未领才被冷却挡住重复 POST
+
+**SPA / 解析纠错（5 项）**
+- `digitalcore.club` 改 Nuxt SPA 后签到详情丢失：新增 `/api/v1/status` API 优先解析，服务端 `dailyLoginBonusStatus` 为准输出连续天数 / 周期进度 / 下次积分；DOM 解析降级为兜底且超时不再冒充「已领」
+- `digitalcore.club` 旧坏 `dailyOnce` 缓存挡住新解析：命中缓存时检查文案，抓空的「已登录」自动清除后改走 API，好文案照常复用
+- `retrotoon.world` 签到与圣诞日历共用状态串味：签到奖励独立键存储，面板两行各读各的，签到数值不再被日历文案覆盖、`+4 inv` 不再重复显示两次；新键纳入「重置今日」清理
+- `shadow.vip3ra.org` 降临节日历跨日误报未领：兼容清理旧 `#dN` 服务端日键、跨日强制复核，写入统一改本地日期基准，不再因日标识过期判成未领
+- `podzemlje.net` 打开历史活动页后被误报「今日已领 2148 魔力」：`findTodayArticle()` 去掉「预置最后一条已领门」的兜底，月份全不符时返回 null，仅完全解析不出日号的老站保留兜底
+
+**转盘 / 每日奖励（5 项）**
+- `polishtorrent.top` `/spin` 免费次数用完后仍误报可领：识别付费文案 `50 BON` → `paidonly`，不再误报也不再 POST 扣 BON
+- `myfunzone.org` `/wheel` 每日免费转完成后立即写罗马尼亚午夜冷却键、不再空等 8 秒反复重试；徽标 `0` 也计入「已转完」
+- `polishtorrent.top` / `myfunzone.org` `/events` 无活动时不再显示「🎁 每日奖励：没有」：扫描照常探测，只在渲染层隐藏空行；手动领取无活动写 `empty`，旧脚本残留的 `skip` 也兼容隐藏
+- `torrent.desi` `/events` 无活动不再显示「💤 无活动」脚注与「📅 每日奖励」操作，免费转已领时状态 chip 显示「ℹ️ 今日已领」；加入多任务保护不再因 /events 空被累计失败降级，并对已降级记录一次性迁移恢复
+
+**一键流水线与超时补救（2 项）**
+- 4 个慢站探测预算 20s → 45s，降级站改为排在扫描队首，全局预算按站点数放大（77 站 150s → 246s），不再因预算耗尽让队尾站点永远「未探测」
+- 所有站点探测超时统一转 tab 复核（`needsTab`），不再写死超时累计失败；阶段 2a 复核超时统一放宽到 40s，慢站/普通站超时后重试均可正常领取
+
+**面板 UI（1 项）**
+- 右侧操作列改为 chip 换行布局：操作项拆成独立不换行标签、列宽 16% → 24%，中文链接不再被拆成「日/志」、`·` 不再落行首（活跃表与已停止表共用）
+
+**版本同步**
+- CDN 资源版本号同步为 `?v=11.0.31`（含 `pt-core.js` / `pt-config.js`）
 
 ### 11.0.30
 12/10–12/13 四批本地改动压缩为一个版本统一发版。站点数 78，处理器 38 类。按主题归并：

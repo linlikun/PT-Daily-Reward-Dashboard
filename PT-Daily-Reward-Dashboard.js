@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.30
+// @version      11.0.31
 // @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板；借鉴 PT-depiler 架构加入统一响应诊断（CF/登录契约/HTTP 码/SSL 不兼容）和 UI 诊断码；新增每日首次打开自动执行「重置今日→扫描全部→串行领取」流水线；🎁 悬浮球可拖动并记住位置
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
@@ -80,6 +80,7 @@
 // @match        https://filelist.io/*
 // @match        https://v3x.club/*
 // @match        https://bithorlo.site/*
+// @match        https://zcore.hu/*
 // @match        https://fileiplay.org/*
 // @match        https://shadow.vip3ra.org/*
 // @match        https://aftershock.hu/*
@@ -92,11 +93,11 @@
 // @match        https://diablotorrent.net/*
 // @match        https://dasunerwartete.biz/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.30
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.30
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.30
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.30
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.30
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.31
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.31
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.31
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.31
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.31
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -108,8 +109,8 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.30
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-config.js?v=11.0.30
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.31
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-config.js?v=11.0.31
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -503,6 +504,7 @@ const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       XMAS_PENDING_SESSION          = 'pt_0df_xmas_pending',
       RETRO_ADVENT_LAST_DATE_KEY    = 'pt_retro_advent_last_date',
       RETRO_ADVENT_LAST_REWARD_KEY  = 'pt_retro_advent_last_reward',
+      RETRO_ATTEND_LAST_REWARD_KEY  = 'pt_retro_attend_last_reward',
       RETRO_ADVENT_ATTEMPT_KEY      = 'pt_retro_advent_last_attempt',
       RETRO_ADVENT_PENDING_SESSION  = 'pt_retro_advent_pending',
       AFTERSHOCK_ADVENT_LAST_DATE_KEY   = 'pt_aftershock_advent_last_date',
@@ -895,7 +897,9 @@ const DIRTYBYTES_STATUS = async () => {
     } catch (e) { return { status: 'failed', message: `异常：${e.message || e}` }; }
 };
 
-const MULTI_TASK_SITES = new Set(['0dayfiles.net', 'polishtorrent.top', 'myfunzone.org', 'yu-scene.net']);
+// 2026-12-15：torrent.desi 也是双任务站（/events 每日奖励 + /games/slot 每日免费转）。
+// 免费转每天都在，/events 无活动的 inactive 不该累计失败把整站降级，故纳入多任务保护。
+const MULTI_TASK_SITES = new Set(['0dayfiles.net', 'polishtorrent.top', 'myfunzone.org', 'yu-scene.net', 'torrent.desi']);
 const TAB_ONLY_HANDLERS = new Set(['czteam', 'seedcore', 'retrotoon', '0dayfiles', 'digitalcore', 'myfunzone', 'polishtorrent', 'filelist']);
 const AUTO_SCAN_CFG = { failureThreshold: 3, intervalBetween: 2500, maxPerRun: 100 };
 
@@ -1445,6 +1449,29 @@ function migrateTorrentMastersDomain() {
     GM_setValue(flag, true);
 }
 
+/** bithorlo.site 域名迁移到 zcore.hu（2026-12-14）：旧域会 301 到新域，只清旧域按 host 的状态 */
+function migrateBhoDomain() {
+    const flag = 'pt_migrate_bho_zcore_v1';
+    if (GM_getValue(flag, false) === true) return;
+    GM_deleteValue(keyFor(BHO_OLD_HOST));
+    GM_deleteValue(FAILURE_KEY_PREFIX + BHO_OLD_HOST);
+    GM_deleteValue(EVENT_PATH_CACHE_PREFIX + BHO_OLD_HOST);
+    clearPendingEvents(BHO_OLD_HOST);
+    removeFromDemoted(BHO_OLD_HOST);
+    log(`[Migrate] ${BHO_OLD_HOST} 已迁移到 ${BHO_HOST}，清理旧域名状态`);
+    GM_setValue(flag, true);
+}
+
+/** 2026-12-15：torrent.desi 纳入多任务保护后，清掉此前 /events 无活动累积的失败计数与自动降级 */
+function migrateTdsNoEventDemote() {
+    const flag = 'pt_migrate_tds_noevent_v1';
+    if (GM_getValue(flag, false) === true) return;
+    GM_deleteValue(FAILURE_KEY_PREFIX + TDS_HOST);
+    removeFromDemoted(TDS_HOST);
+    log(`[Migrate] ${TDS_HOST} 清除 /events 无活动累积的失败计数与降级记录`);
+    GM_setValue(flag, true);
+}
+
 function migrateResumedSites() {
     // v11.0.8：oldtoons.world 已恢复，清除维护暂停期间的旧状态（否则 12 小时内会被当作已探测跳过）
     const flag = 'pt_migrate_v1108';
@@ -1491,11 +1518,13 @@ function siteSets() {
     for (const h of demoted) inactive[h] = { reason: getDemoteReason(h), autoDemoted: true };
     for (const h of paused) inactive[h] = { reason: SITE_PAUSED[h].reason, paused: true };
     const scan = new Set([
+        // 2026-12-14：自动降级站排到队首。旧版把它们放队尾，阶段 1 全局预算一到就被
+        // 整批跳过（日志 43/77 后全补「未探测」），降级站永远没机会被重新探测、自动恢复。
+        ...demoted,
         // 「立即扫描全部」覆盖 inactive：paused 站点也纳入，交给 probeRemoteSite 真发请求判断，
         // 不再因暂停标记直接跳过（例如故障恢复后能被重新发现）。
         ...Object.keys(SITES).filter(h => !demoted.includes(h)),
         ...Object.keys(KNOWN_INACTIVE).filter(h => !promoted.includes(h)),
-        ...demoted,
     ]);
     return { promoted, demoted, active, inactive, scan };
 }
@@ -1780,18 +1809,24 @@ function findTodayArticle(root = document, host = HOST) {
         return tail ? Number(tail[1]) : 0;
     };
     const claimedAll = [...root.querySelectorAll(SEL_CLAIMED)];
-    let claimed = claimedAll[claimedAll.length - 1] || null;
+    let claimed = null;
     let claimedDay = 0;
+    let sawParsedDay = false;
     for (const el of claimedAll) {
         const art = el.closest('article') || el.closest('.panelV2') || el.parentElement;
         const headingText = art && art.querySelector('.events__prize-heading');
         const d = headingDay(headingText);
         if (!d) continue;
+        sawParsedDay = true;
         // heading 明确带月份且与今天不符 → 是历史门，跳过（防止 10月31日被当今日）
         const hm = monthOfHeading(headingText && headingText.textContent);
         if (hm && !todayMonths.has(hm)) continue;
         if (d >= claimedDay) { claimed = el; claimedDay = d; }
     }
+    // 2026-12-14：只有当所有门都解析不出日号（老站标题非日期格式）时才兜底取最后一个。
+    // 能解析日号但月份全不符（podzemlje /events/1 的 10 月历史门）绝不兜底，
+    // 否则最后一项 10月31日又会被当成「今日已领 2148 魔力」。
+    if (!claimed && !sawParsedDay) claimed = claimedAll[claimedAll.length - 1] || null;
     if (claimed) return claimed.closest('article') || claimed.closest('.panelV2') || claimed.parentElement;
     const claimForm = root.querySelector('form[action*="/claims"]');
     if (claimForm) return claimForm.closest('article') || claimForm.parentElement;
@@ -3557,7 +3592,20 @@ async function shadowAdventRead() {
 
 async function shadowAdventClaim() {
     if (!shadowAdventInSeason()) return { status: 'notopen', message: '降临节日历未开放（12/6–12/31）' };
-    if (shadowAdventDone()) {
+    // 2026-12-14：兼容旧版 #dN 日期键——历史版本 markDayDone() 把日期键写成 "#d13"，
+    // 与 shadowAdventDone() 的本地日期基准（YYYY-MM-DD）不一致：37h 后服务端日标识过期/被清时
+    // 恒判「未领」，而网页当天门明明是 Collected（用户 12-14 实测 14 号 1 invite 却报未领）。
+    // 检测到旧格式即清掉日期键与服务端日标识，让本轮重新读页并写入正确的本地日期键。
+    const legacyStored = String(GM_getValue(SHADOW_ADVENT_LAST_DATE_KEY, '') || '');
+    if (/^#d\d{1,2}$/.test(legacyStored)) {
+        clearDayDone(SHADOW_ADVENT_LAST_DATE_KEY);
+        GM_setValue(SERVER_DAY_KEY_PREFIX + SHADOW_ADVENT_HOST, { mark: '', ts: 0 });
+        GM_deleteValue(SHADOW_ADVENT_ATTEMPT_KEY);
+        log(`[ShadowAdvent] 清理旧版 #dN 日期键（${legacyStored}），重新校准`);
+    }
+    // 日期键命中且本轮已做过服务端复核才短路；否则继续读页确认，
+    // 避免跨日界把昨天的记录当成今天，或服务端已领却因键失效报未领。
+    if (shadowAdventDone() && !dayNeedsReverify(SHADOW_ADVENT_HOST)) {
         const reward = GM_getValue(SHADOW_ADVENT_LAST_REWARD_KEY, '');
         return { status: 'already', message: `降临节日历：今日已领${reward ? `（${reward}）` : ''}` };
     }
@@ -3570,11 +3618,13 @@ async function shadowAdventClaim() {
     if (page.error) return { status: 'failed', message: page.error };
     const today = page.today;
     if (!today) return { status: 'notopen', message: '未找到今日日历格' };
+    // 服务端日标识观测：当天门数字优先于本地时区推算，并标记本轮已复核
+    noteServerDay(SHADOW_ADVENT_HOST, `#d${today.day}`, 'page');
+    markDayVerified(SHADOW_ADVENT_HOST);
     // 服务端页面标记优先：已领直接采信并写本地日期键
     if (today.collected) {
         const reward = today.reward || `第 ${today.day} 天礼物`;
-        noteServerDay(SHADOW_ADVENT_HOST, `#d${today.day}`, 'advent-collected');
-        markDayDone(SHADOW_ADVENT_LAST_DATE_KEY, SHADOW_ADVENT_HOST, shadowAdventToday());
+        GM_setValue(SHADOW_ADVENT_LAST_DATE_KEY, shadowAdventToday()); // 与 shadowAdventDone 的本地日期基准一致，勿用 markDayDone（会被 #dN 污染）
         GM_setValue(SHADOW_ADVENT_LAST_REWARD_KEY, reward);
         return { status: 'already', message: `降临节日历：今日已领（${reward}）` };
     }
@@ -3609,7 +3659,8 @@ async function shadowAdventClaim() {
         }
         const reward = card.reward || today.action.reward || `第 ${today.day} 天礼物`;
         noteServerDay(SHADOW_ADVENT_HOST, `#d${today.day}`, 'advent-claimed');
-        markDayDone(SHADOW_ADVENT_LAST_DATE_KEY, SHADOW_ADVENT_HOST, shadowAdventToday());
+        markDayVerified(SHADOW_ADVENT_HOST);
+        GM_setValue(SHADOW_ADVENT_LAST_DATE_KEY, shadowAdventToday()); // 写本地日期，勿用 markDayDone（会被 #dN 污染）
         GM_setValue(SHADOW_ADVENT_LAST_REWARD_KEY, reward);
         bumpRetryFail(SHADOW_ADVENT_ATTEMPT_KEY);
         return { status: 'claimed', message: `降临节日历：已领取 ${reward}` };
@@ -5082,7 +5133,28 @@ async function mseClaim(kind) {
         const reward = GM_getValue(keys.reward, '');
         return { status: 'already', message: `${label}：今日已领${reward ? `（${reward}）` : ''}` };
     }
-    if (mseCooling(kind)) return { status: 'skip', message: `${label}：刚尝试过，暂不重试（当日快速重试次数用尽后需等待）` };
+    if (mseCooling(kind)) {
+        // 2026-12-14：冷却只用于阻止重复 POST，不能代替服务端状态核实。
+        // 用户可能已在网页手动领取，或此前 POST 成功但本地日期键未写入（回读失败）；
+        // 此时必须只读一次页面，确认 claimed 就补写日期键，否则面板会停在「未领/冷却中」。
+        const sub = getSiteStatus(MSE_HOST, kind);
+        if (sub && ['claimed', 'already'].includes(sub.status)) {
+            const reward = GM_getValue(keys.reward, '');
+            return { status: 'already', message: `${label}：今日已领${reward ? `（${reward}）` : ''}` };
+        }
+        try {
+            const verify = await mseRead(kind);
+            if (verify.auth) return authResult('会话已过期，需要重新登录');
+            if (verify.maintenance) return { status: 'maintenance', message: `站点错误 (HTTP ${verify.status})` };
+            if (verify.error) return { status: 'failed', message: verify.error };
+            if (verify.state === 'claimed') {
+                markDayDone(keys.date, MSE_HOST, mseToday());
+                if (verify.reward) GM_setValue(keys.reward, verify.reward);
+                return { status: 'already', message: `${label}：今日已领${verify.reward ? `（${verify.reward}）` : ''}` };
+            }
+        } catch (e) { /* 回读失败按原冷却跳过，不打扰用户 */ }
+        return { status: 'skip', message: `${label}：刚尝试过，暂不重试（当日快速重试次数用尽后需等待）` };
+    }
 
     let page;
     try { page = await mseRead(kind); }
@@ -6010,7 +6082,8 @@ const claimOnUgGiftForm = guardLogin(() => ugGiftClaim(HOST));
 //   已领取的格子 class 为 "bho-door opened" 且 <small> 里是奖励（如 250 BP）。
 // 计数在头部 "0/24 nyitott ablak"，历史在 "Korábbi nyitások (N)" 里。
 // 当天门与已领状态全部由服务端渲染，因此以页面状态为准，不按本地日期推算。
-const BHO_HOST = 'bithorlo.site';
+const BHO_HOST = 'zcore.hu';
+const BHO_OLD_HOST = 'bithorlo.site';
 const BHO_ADVENT_PATH = '/api/bho-winter.php';
 const BHO_PAGE_PATH = '/index/';
 const BHO_ADVENT_COOLDOWN = 30 * MIN;
@@ -6119,7 +6192,10 @@ async function bhoSubmitClaim(page) {
     let url;
     try { url = new URL(raw, `https://${BHO_HOST}/`).toString(); }
     catch (e) { url = `https://${BHO_HOST}${BHO_ADVENT_PATH}`; }
-    if (!/^https:\/\/bithorlo\.site\//.test(url)) url = `https://${BHO_HOST}${BHO_ADVENT_PATH}`;
+    // 2026-12-14：域名迁至 zcore.hu，旧域会 301 过来；表单 action 新旧域都放行，其余一律回落到本站路径。
+    let actionOk = false;
+    try { const h = new URL(url).hostname; actionOk = (h === BHO_HOST || h === BHO_OLD_HOST); } catch (e) {}
+    if (!actionOk) url = `https://${BHO_HOST}${BHO_ADVENT_PATH}`;
     const body = new URLSearchParams({
         csrf: page.target.csrf,
         action: 'claim',
@@ -7911,10 +7987,16 @@ function myfunzoneWheelState(doc) {
     const note = doc.getElementById('dw-page-note');
     const noteText = (note && note.textContent || '').trim();
     const spunToday = /already spun the wheel today|come back tomorrow/i.test(noteText);
-    const fabReady = !!(fab && fab.querySelector('b') && parseInt(fab.querySelector('b').textContent) > 0);
+    const badge = fab && fab.querySelector('b');
+    const fabCount = badge ? parseInt(badge.textContent, 10) : NaN;
+    const fabReady = !!badge && fabCount > 0;
+    // 2026-12-14：免费次数用完时 fab 可能仍在但徽标为 0（不再是可领取），
+    // 不能落到 skip 导致每次扫描都重试；明确 0 也视为已完成。
+    const fabExhausted = !!badge && fabCount === 0;
     const btnReady = !!(spinBtn && !spinBtn.disabled && spinBtn.textContent.includes('SPIN THE WHEEL'));
-    const done = spunToday || !!(spinBtn && spinBtn.textContent.includes('SEE YOU TOMORROW')) || (!fab && !btnReady);
-    return { fab, spinBtn, note, noteText, spunToday, fabReady, btnReady, done };
+    const seeYou = !!(spinBtn && spinBtn.textContent.includes('SEE YOU TOMORROW'));
+    const done = spunToday || seeYou || (!fab && !btnReady) || (fabExhausted && !btnReady);
+    return { fab, spinBtn, note, noteText, spunToday, fabReady, fabExhausted, btnReady, done };
 }
 function myfunzoneDoneResult(s) {
     let nextTs = Number(GM_getValue(MYFUNZONE_SPIN_NEXT_KEY, 0)) || 0;
@@ -7963,12 +8045,21 @@ function polishWheelState(doc) {
         const last = doc.querySelector('.spin-already strong')?.textContent?.trim() || '';
         return { state: 'already', last };
     }
+    // 2026-12-14：站点每天只有 1 次免费转盘。免费用完后按钮文案从
+    // 「🎰 KRĘĆ (darmowy)」变成「🎰 KRĘĆ (50 BON)」——按钮不 disabled、
+    // can_spin 仍为 true（还有付费次数），但绝不能再 POST /spin（会扣 50 BON）。
+    // 只有免费/奖励次数（darmowy/bonusowy）才算可领取。
+    const label = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+    if (/\d+\s*BON/i.test(label)) return { state: 'paidonly' };
     return { state: 'available' };
 }
 function polishEndedResult(s) {
     if (s.nextTs > Date.now()) GM_setValue(POLISH_SPIN_NEXT_KEY, s.nextTs);
     const next = s.nextTs > Date.now() ? s.nextTs : GM_getValue(POLISH_SPIN_NEXT_KEY, 0);
     return { status: 'already', message: `今日转盘已结束${next > Date.now() ? ` · 下次开启：${fmtClock(next)}` : ''}（期间无需重试）` };
+}
+function polishPaidOnlyResult() {
+    return { status: 'already', message: '今日免费转盘已用完（继续旋转需付费 BON，不参与）' };
 }
 async function polishtorrentWheelProbe() {
     // 已记录下次开启时间且未到 → 服务端当天不会再开放，直接跳过 GET/开 tab。
@@ -7980,6 +8071,7 @@ async function polishtorrentWheelProbe() {
         const s = polishWheelState(new DOMParser().parseFromString(await res.text(), 'text/html'));
         if (s.state === 'missing') return { status: 'inactive', message: '未找到转盘按钮（页面结构可能已变化）' };
         if (s.state === 'ended') return polishEndedResult(s);
+        if (s.state === 'paidonly') return polishPaidOnlyResult();
         if (s.state === 'already') return { status: 'already', message: s.last ? `今日已领 · 上次：${s.last}` : '今日转盘已领取' };
         return { status: 'available', message: '转盘可领取' };
     } catch (e) { return { status: 'failed', message: `异常：${e.message || e}` }; }
@@ -8070,8 +8162,8 @@ const SITE_PROBES = {
     // luminarr.me / homiehelpdesk.net 的 /giveaways/N 节日日历：探针即提交原生表单，不开 tab。
     'luminarr.me': () => ugGiftProbe('luminarr.me'),
     'homiehelpdesk.net': () => ugGiftProbe('homiehelpdesk.net'),
-    // bithorlo.site 圣诞日历：首页 #bho-advent 表单 POST，探针即领取，不开 tab。
-    'bithorlo.site': bhoAdventProbe,
+    // zcore.hu（原 bithorlo.site）圣诞日历：首页 #bho-advent 表单 POST，探针即领取，不开 tab。
+    [BHO_HOST]: bhoAdventProbe,
     // fileiplay.org 圣诞日历：探针即领取，POST /advent/christmas-2026/claim（JSON body {"day":N}），不开 tab。
     'fileiplay.org': fipAdventProbe,
     // dasunerwartete.biz 圣诞日历：探针即领取，POST weih.php（csrf_token + tor=当天门号），不开 tab。
@@ -8228,11 +8320,23 @@ async function probeGenericSite(host) {
     return probeDetail(base, host, targetPath, { cacheSource: targetSource });
 }
 
+// 2026-12-14：慢站探测超时应对。这 4 站后台 XHR 常跑满 20s 预算（v3x API、
+// shadow 双 POST、hellenic/darkpeers 通用 /events），给它们放宽到 45s；
+// 若仍超时则返回 needsTab，交给上层开 tab 用页面环境复核/领取（用户手动打开都能看到状态）。
+const SLOW_PROBE_HOSTS = new Set(['hellenic-hd.cc', 'darkpeers.org', 'v3x.club', 'shadow.vip3ra.org']);
+const SLOW_PROBE_BUDGET = 45000;
 async function probeRemoteSiteWithBudget(host, budgetMs = PROBE_SITE_BUDGET) {
-    if (host === 'jme-reunit3d.de') budgetMs = 45000;
+    if (host === 'jme-reunit3d.de' || SLOW_PROBE_HOSTS.has(host)) budgetMs = SLOW_PROBE_BUDGET;
     let timer;
     const timeout = new Promise(resolve => {
-        timer = setTimeout(() => resolve({ status: STATUS.TIMEOUT, code: 'NET_TIMEOUT', message: `探测超时（${Math.round(budgetMs / 1000)}s 预算）` }), budgetMs);
+        timer = setTimeout(() => resolve({
+            status: STATUS.TIMEOUT, code: 'NET_TIMEOUT',
+            message: `探测超时（${Math.round(budgetMs / 1000)}s 预算）`,
+            // 2026-12-15：后台 XHR 超时在本环境是普遍现象（当天 17 站跑满 20s，开 tab 重试全部领取成功）。
+            // 所有超时都打 needsTab：交给阶段 2a 用浏览器页面环境复核/领取，不写死 timeout 状态、
+            // 也不累计失败降级。后台预算保持不变，避免慢站拖死阶段 1。
+            needsTab: true,
+        }), budgetMs);
     });
     try { return await Promise.race([probeRemoteSite(host), timeout]); }
     finally { clearTimeout(timer); }
@@ -8324,8 +8428,9 @@ async function probeAllSitesParallel(hosts, concurrency = 6) {
         }
     }
 
-    // 固定 60s 对 57 个站点不够用（日志里 7 次扫描有 4 次被截断），按站点数放宽
-    const budgetMs = Math.min(150000, Math.max(90000, total * 2500));
+    // 按站点数放宽：旧上限 150s 对 77 站不够（日志 43/77 就被截断，队尾降级站全漏探）。
+    // 每站给 3.2s × 并发余量，77 站约 246s；慢站另有单站 45s 预算，整体上限 300s。
+    const budgetMs = Math.min(300000, Math.max(120000, total * 3200));
     const timer = setTimeout(() => {
         globalTimeout = true;
         log(`[Scan] 阶段 1 全局超时 ${Math.round(budgetMs / 1000)}s（已完成 ${done}/${total}），进入下一阶段`);
@@ -8925,12 +9030,17 @@ const claimOnRetroToon = guardLogin(async () => {
     const claimBtn = findRetroToonClaimButton();
     if (!claimBtn) {
         const r = retroToonTodayClaimed();
+        const attendReward = r.reward || extractRetroToonReward() || '';
         GM_setValue(RETRO_ATTEND_DONE_KEY, getSiteToday('retrotoon.world'));
+        // 2026-12-14：签到奖励存独立键，面板签到行直接读它。
+        // 此前签到/日历共用 host message，日历结果会覆盖签到的 398pts，
+        // 面板第一行又把日历文案拼进来 → 日历奖励显示两次、签到数值丢失。
+        if (attendReward) GM_setValue(RETRO_ATTEND_LAST_REWARD_KEY, attendReward);
         markRetroBothDoneIfComplete();
         // 2026-12-12：两项任务改为「关闭签到 tab → 再开日历 tab」严格串行。
         // 旧版在这里同页 location.href 跳 /advent.php，随后串行器又开一个日历 tab，
         // 两个标签各自刷新页面会轮换 CSRF token，互相顶掉导致 Security Error。
-        return { status: 'already', message: r.reward || extractRetroToonReward() || '今日已领取' };
+        return { status: 'already', message: attendReward || '今日已领取' };
     }
 
     // 只在 60 秒内挡住回执页瞬间重复提交；超时后允许再点，避免一次失败就永久卡死。
@@ -8943,12 +9053,59 @@ const claimOnRetroToon = guardLogin(async () => {
     catch (e) { GM_deleteValue(RETROTOON_SUBMIT_KEY); return { status: 'failed', message: `点击失败：${e.message || e}` }; }
 });
 
-async function doDigitalCoreClaim() {
-    if (dailyOnceDone('digitalcore.club')) return dailyOnceCached('digitalcore.club');
+// 2026-12-14：DigitalCore 已改 Nuxt SPA（data-ssr=false，__nuxt 空壳），
+// 积分/周期全靠 JS 异步渲染，DOM 文本时而落在「Points:」字样与数字之间，
+// 旧逻辑抓空后默认「已登录」冒充 claimed，写进 dailyOnce 缓存整天复读。
+// 用户抓包证实：GET /api/v1/status 返回 user.dailyLoginBonusStatus，
+// 与 dirtybytes 同源同接口（DIRTYBYTES_STATUS 已有同款解析）——改为 API 优先。
+const DC_STATUS_API = 'https://digitalcore.club/api/v1/status?timeSinceLastCheck=1';
+async function dcApiStatus() {
     try {
-        await waitFor(() => document.body.innerText.includes('Points:'), 5000);
-        let msg = '已登录';
+        const res = await robustFetch(DC_STATUS_API, { timeout: 8000 }, 0, 1);
+        if (looksLikeLoginResponse(res) || res.status === 401 || res.status === 403) return authResult();
+        if (res.status >= 500) return { status: 'maintenance', message: `服务器错误 (HTTP ${res.status})` };
+        if (!res.ok) return { status: 'failed', message: `API HTTP ${res.status}` };
+        let data;
+        try { data = JSON.parse(await res.text()); } catch (e) { return { status: 'failed', message: 'API 返回非 JSON' }; }
+        const bonus = data?.user?.dailyLoginBonusStatus;
+        if (!bonus) return { status: 'skip', message: '未找到每日登录奖励数据' };
+        const { streak = 0, cycleDay = 0, daysInCycle = 7, nextPoints = 0, progressPercent = 0 } = bonus;
+        if (bonus.claimedToday) {
+            const t = parseDirtyBytesLastClaim(bonus.lastClaim);
+            const last = t ? fmtClock(t.getTime()) : '今日';
+            // 与点余额站一致，把本周积分留档；数字来自服务端，不再依赖 DOM 渲染时机。
+            const weekly = Number(bonus.weeklyTotal);
+            if (Number.isFinite(weekly) && weekly > 0) gmSet(DC_POINTS_KEY, weekly);
+            return { status: 'claimed', message: `连续 ${streak} 天 · 周期 ${cycleDay}/${daysInCycle} · 进度 ${progressPercent}% · 下次 +${nextPoints}p · 上次 ${last}` };
+        }
+        return { status: 'available', message: `待登录发放 · 连续 ${streak} 天 · 下次 +${nextPoints}p` };
+    } catch (e) { return { status: 'failed', message: `异常：${e.message || e}` }; }
+}
+async function doDigitalCoreClaim() {
+    // 2026-12-14：旧版 SPA DOM 解析抓空时把「已登录」当 claimed 写进 dailyOnce 24h 缓存，
+    // 之后每次开 tab 都在本行短路，权威 API 永远跑不到（05:09/05:27 日志现象）。
+    // 识别这种无证据的坏文案 → 清 once 键自愈，让下面的 API 重新判定。
+    if (dailyOnceDone('digitalcore.club')) {
+        const cached = dailyOnceCached('digitalcore.club');
+        const bad = !cached.message || /^已登录$/.test(cached.message);
+        if (!bad) return cached;
+        GM_deleteValue(dailyOnceDoneKey('digitalcore.club'));
+        GM_deleteValue(dailyOnceMsgKey('digitalcore.club'));
+    }
+    // API 优先：服务端 claimedToday 是权威判据，不受 SPA 渲染时序影响。
+    const api = await dcApiStatus();
+    if (!['skip', 'failed'].includes(api.status)) return api;
+    // API 不可用才回退 DOM：等真实数字落地，waitFor 超时返回 null（不抛错），必须显式判空。
+    try {
+        const ready = await waitFor(() => {
+            const t = document.body.innerText || '';
+            return /Points:\s*[\d,.]+/i.test(t)
+                || /Day\s*\d+\s*of\s*7/i.test(t)
+                || /[\d,]+p\s*weekly total/i.test(t);
+        }, 8000);
+        if (!ready) return { status: 'failed', message: '页面积分尚未渲染，暂无法确认签到状态' };
         const bodyText = document.body.innerText || '';
+        let msg = '已登录';
         const pointsMatch = bodyText.match(/Points:\s*([\d,.]+)/i);
         const streakMatch = bodyText.match(/Day\s*(\d+)\s*of\s*7/i);
         const weeklyMatch = bodyText.match(/([\d,]+)p\s*weekly total/i);
@@ -8963,6 +9120,9 @@ async function doDigitalCoreClaim() {
         } else if (weeklyMatch) {
             msg = `本周奖励: ${weeklyMatch[1]}p`;
         }
+        // 抓不到任何奖励证据时不再冒充 claimed——否则写进 dailyOnce 24h 缓存，
+        // 之后整天都复读「已登录」且不再解析（12-14 05:09 的日志现象）。
+        if (msg === '已登录') return { status: 'failed', message: '页面已打开但未读到积分，暂不判定已领' };
         return { status: 'claimed', message: msg };
     } catch (e) {
         return { status: 'failed', message: e.name === 'AbortError' ? '请求超时' : `网络错误：${e.message || e}` };
@@ -9486,7 +9646,9 @@ async function yusAdventClaim() {
         const reward = GM_getValue(YUSCENE_ADVENT_LAST_REWARD_KEY, '');
         return { status: 'already', message: `降临节日历：今日已领${reward ? `（${reward}）` : ''}` };
     }
-    if (yusAdventCooling()) return { status: 'skip', message: '降临节日历：刚尝试过，暂不重试（当日快速重试次数用尽后需等待）' };
+    // 2026-12-14：冷却检查必须在读页面之后。站点可能在冷却期内已被本人/其它标签领取（门变 door--opened），
+    // 若在这里直接 skip，就永远读不到服务端已领状态、日期键不写，面板恒显示「未领」，只有手动打开网页才恢复。
+    // 下方读到 opened 会立即写日期键；只有确认服务端仍未领时，才沿用冷却 skip 避免重复 POST。
     const page = await yusAdventRead();
     if (page.auth) return authResult('会话已过期，需要重新登录');
     if (page.maintenance) return { status: 'maintenance', message: `站点错误 (HTTP ${page.status})` };
@@ -9505,6 +9667,8 @@ async function yusAdventClaim() {
     if (!state.openable || !state.token) {
         return { status: 'already', message: state.hasCalendar ? '降临节日历：今日门未开放或无可领取表单' : '未找到降临节日历，页面结构可能已变化' };
     }
+    // 确认服务端仍未领，冷却才生效：期间不重复 POST，但仍已在上方回读过真实状态。
+    if (yusAdventCooling()) return { status: 'skip', message: '降临节日历：刚尝试过，暂不重试（当日快速重试次数用尽后需等待）' };
     bumpRetryFail(YUSCENE_ADVENT_ATTEMPT_KEY);
     try {
         let res = await yusAdventPost(state.token, state.action);
@@ -9649,7 +9813,8 @@ async function claimEventsThenWheel(wheelPath) {
             location.href = location.origin + taskClaimPath(list.paths[0], only);
             return { status: 'navigating' };
         }
-        if (only === 'events') return { status: 'skip', message: '今日没有活动安排' };
+        // 2026-12-14：无活动属于「没有」而非「跳过」，写 empty 才能让多任务面板隐藏该行（同 /events 扫描探测）。
+        if (only === 'events') return { status: 'empty', message: '' };
         location.href = location.origin + wheelPath + CLAIM_HASH;
         return { status: 'navigating' };
     }
@@ -9662,7 +9827,15 @@ const claimOnMyFunZoneWheel = guardLogin(async () => {
 
     const nav = ensurePath('/wheel', '/wheel');
     if (nav) return nav;
-    await waitFor(() => document.getElementById('dw-fab') || document.getElementById('dw-spin'), 8000);
+    // 2026-12-14：页面脚本会把 #dw-page-note 改成「You already spun the wheel today.
+    // Come back tomorrow (Romania time)!」。此时不会有 fab/spin，先按提示立即收尾并写
+    // 下次开启键，避免空等 8s 后超时被关 tab、状态没落盘导致反复重试。
+    const earlyState = myfunzoneWheelState(document);
+    if (earlyState.spunToday) return myfunzoneDoneResult(earlyState);
+    await waitFor(() => {
+        const cur = myfunzoneWheelState(document);
+        return cur.fab || cur.spinBtn || cur.spunToday;
+    }, 8000);
 
     const s = myfunzoneWheelState(document);
     if (!s.fabReady && !s.btnReady && s.done) return myfunzoneDoneResult(s);
@@ -9723,6 +9896,7 @@ const claimOnPolishTorrentWheel = guardLogin(async () => {
     const s = polishWheelState(document);
     if (s.state === 'missing') return { status: 'inactive', message: '未找到转盘按钮（页面结构可能已变化）' };
     if (s.state === 'ended') return polishEndedResult(s);
+    if (s.state === 'paidonly') return polishPaidOnlyResult();
     if (s.state === 'already') return { status: 'already', message: s.last ? `今日已领取 · 上次：${s.last}` : '今日已领取' };
 
     const csrfToken = getCsrfToken();
@@ -9870,6 +10044,7 @@ function checkDailyReset() {
     if (HOST === 'retrotoon.world') {
         GM_deleteValue(RETRO_ADVENT_LAST_DATE_KEY);
         GM_deleteValue(RETRO_ADVENT_LAST_REWARD_KEY);
+        GM_deleteValue(RETRO_ATTEND_LAST_REWARD_KEY);
         try { sessionStorage.removeItem(RETRO_ADVENT_PENDING_SESSION); } catch (e) {}
     }
     if (HOST === 'aftershock.hu') {
@@ -9918,7 +10093,7 @@ const RESET_GLOBAL_KEYS = [
     CZ_BALANCE_KEY, SEEDCORE_BUBBLE_BEFORE, SEEDCORE_DATE_BEFORE, SEEDCORE_BUBBLE_REWARD_KEY, DC_POINTS_KEY,
     ATTENDANCE_LAST_CONFIRMED_KEY, ATTENDANCE_LAST_ATTEMPT_KEY, ATTENDANCE_LAST_REWARD_KEY,
     XMAS_LAST_DATE_KEY, XMAS_LAST_REWARD_KEY, XMAS_ATTEMPT_KEY,
-    RETRO_ADVENT_LAST_DATE_KEY, RETRO_ADVENT_LAST_REWARD_KEY, RETRO_ADVENT_ATTEMPT_KEY,
+    RETRO_ADVENT_LAST_DATE_KEY, RETRO_ADVENT_LAST_REWARD_KEY, RETRO_ATTEND_LAST_REWARD_KEY, RETRO_ADVENT_ATTEMPT_KEY,
     AFTERSHOCK_ADVENT_LAST_DATE_KEY, AFTERSHOCK_ADVENT_LAST_REWARD_KEY, AFTERSHOCK_ADVENT_ATTEMPT_KEY,
     NORDIC_CALENDAR_LAST_DATE_KEY, NORDIC_CALENDAR_LAST_REWARD_KEY, NORDIC_CALENDAR_ATTEMPT_KEY,
     HAPPY_ADVENT_LAST_DATE_KEY, HAPPY_ADVENT_LAST_REWARD_KEY, HAPPY_ADVENT_ATTEMPT_KEY,
@@ -10027,7 +10202,7 @@ const HOST_STATE_KEYS = {
         '0dayfiles.net': { keys: ['pt_spinwheel_next_v1', 'pt_spinwheel_last_reward_v1', 'pt_0df_attendance_last_confirmed', 'pt_0df_attendance_last_attempt', 'pt_0df_attendance_last_reward', 'pt_0df_xmas_last_date', 'pt_0df_xmas_last_reward', 'pt_0df_xmas_last_attempt'] },
         'filelist.io': { keys: ['pt_filelist_spin_next_v1', 'pt_filelist_last_reward_v1'] },
         'retrotoon.world': { keys: ['pt_retro_advent_last_date', 'pt_retro_advent_last_reward', 'pt_retro_advent_last_attempt',
-            RETRO_ATTEND_DONE_KEY, RETRO_DAILY_DONE_TS_KEY] },
+            'pt_retro_attend_last_reward', RETRO_ATTEND_DONE_KEY, RETRO_DAILY_DONE_TS_KEY] },
         'dirtybytes.net': { keys: [dailyOnceDoneKey('dirtybytes.net')] },
         'aftershock.hu': { keys: ['pt_aftershock_advent_last_date', 'pt_aftershock_advent_last_reward', 'pt_aftershock_advent_last_attempt'] },
         'nordicbytes.org': { keys: ['pt_nordic_calendar_last_date', 'pt_nordic_calendar_last_reward', 'pt_nordic_calendar_last_attempt',
@@ -10050,7 +10225,7 @@ const HOST_STATE_KEYS = {
         'homiehelpdesk.net': { keys: [UG_GIFT_KEYS['homiehelpdesk.net'].date, UG_GIFT_KEYS['homiehelpdesk.net'].reward, UG_GIFT_KEYS['homiehelpdesk.net'].attempt] },
         'oldtoons.world': { keys: ['pt_otw_spin_last_date', 'pt_otw_spin_last_reward', 'pt_otw_spin_last_attempt',
             'pt_otw_event_last_date', 'pt_otw_event_last_reward', 'pt_otw_event_last_attempt'] },
-        'bithorlo.site': { keys: ['pt_bho_advent_last_date', 'pt_bho_advent_last_reward', 'pt_bho_advent_last_attempt'] },
+        [BHO_HOST]: { keys: ['pt_bho_advent_last_date', 'pt_bho_advent_last_reward', 'pt_bho_advent_last_attempt'] },
         'fileiplay.org': { keys: ['pt_fip_advent_last_date', 'pt_fip_advent_last_reward', 'pt_fip_advent_last_attempt'] },
         'dasunerwartete.biz': { keys: [DU_ADVENT_LAST_DATE_KEY, DU_ADVENT_LAST_REWARD_KEY, DU_ADVENT_ATTEMPT_KEY] },
         'alabala.net': { keys: ['pt_ala_advent_last_date', 'pt_ala_advent_last_reward', 'pt_ala_advent_last_attempt'] },
@@ -10561,7 +10736,11 @@ async function startAutoScan(isAuto = false) {
             if (st0.status === 'claimed' || st0.status === 'already') continue;
             setSiteStatus(host, { status: 'pending', message: 'tab 探测中...' });
             const isInactiveHost = !!KNOWN_INACTIVE[host] || getAutoDemoted().includes(host);
-            const afterSt = await withTab(host, buildClaimUrl(host, 'detect'), isInactiveHost ? INACTIVE_DETECT_TIMEOUT : SEQUENTIAL_TIMEOUT);
+            // 2026-12-15：所有后台超时站都转 tab 复核（不再只限 4 站）。这些站一旦被自动降级，
+            // 就会走 12s 的 INACTIVE_DETECT_TIMEOUT，页面环境常加载不完就误判失败；
+            // 统一给足 40s（SEQUENTIAL_TIMEOUT），确保重试能像手动打开一样拿到真实状态。
+            const detectTimeout = SEQUENTIAL_TIMEOUT;
+            const afterSt = await withTab(host, buildClaimUrl(host, 'detect'), detectTimeout);
             if (afterSt.status === 'pending' || afterSt.status === 'claiming') {
                 setSiteStatus(host, { status: 'timeout', message: '探测超时' });
             }
@@ -10897,6 +11076,19 @@ function ensurePanelCss() {
         }
         #pt-dashboard-root.collapsed #pt-header { touch-action: none; }
         .btn-copy-log { cursor: pointer; color: #82aaff; margin-left: 4px; }
+        /* ====== 2026-12-15 操作列排版：加宽列 + chip 化换行，避免「·」落行首、中文链接被拆断 ====== */
+        #pt-dashboard-root table colgroup col:nth-child(1) { width: 22% !important; }
+        #pt-dashboard-root table colgroup col:nth-child(2) { width: 12% !important; }
+        #pt-dashboard-root table colgroup col:nth-child(3) { width: 42% !important; }
+        #pt-dashboard-root table colgroup col:nth-child(4) { width: 24% !important; }
+        #pt-dashboard-root td.pt-actions-cell { word-break: normal !important; vertical-align: middle !important; padding: 10px 12px !important; }
+        #pt-dashboard-root .pt-acts { display: flex; flex-wrap: wrap; gap: 5px 7px; align-items: center; }
+        #pt-dashboard-root .pt-act { display: inline-flex; align-items: center; white-space: nowrap; line-height: 1.5; }
+        #pt-dashboard-root .pt-act a { white-space: nowrap; }
+        /* 旧规则 td:last-child a+a 会加左边距，chip 内部由 gap 接管，避免双重间距 */
+        #pt-dashboard-root td.pt-actions-cell a + a,
+        #pt-dashboard-root td.pt-actions-cell a ~ a,
+        #pt-dashboard-root .pt-act .btn-copy-log { margin-left: 0 !important; }
     `;
     (document.head || document.documentElement).appendChild(st);
 }
@@ -11330,16 +11522,20 @@ const zerofilesCellHtml = () => {
 };
 const retrotoonCellHtml = st => {
     const done = ['claimed', 'already'].includes(st.status);
+    // 2026-12-14：签到行只读签到自己的奖励键，不再拼 st.message。
+    // st.message 是 host 级状态，会被随后开的圣诞日历 tab 覆盖成日历文案，
+    // 旧写法既丢掉签到的 398pts，又让日历奖励在两行各显示一次（重复）。
+    const attendReward = GM_getValue(RETRO_ATTEND_LAST_REWARD_KEY, '');
     const attend = done
-        ? '<span style="color:#9ccc65">✅ 今日签到已完成</span>'
-        : `<span style="color:#ffb266">${escapeHtml(STATUS_LABELS[st.status] || st.status)}</span>`;
+        ? `<span style="color:#9ccc65">✅ 今日签到已完成</span>${attendReward ? ` <span style="color:#9ccc65;font-weight:700">${escapeHtml(attendReward)}</span>` : ''}`
+        : `<span style="color:#ffb266">${escapeHtml(STATUS_LABELS[st.status] || st.status)}</span>${escOrDash(st.message) !== '—' ? ` · ${escOrDash(st.message)}` : ''}`;
     const reward = GM_getValue(RETRO_ADVENT_LAST_REWARD_KEY, '');
     const adv = !retroAdventInSeason()
         ? '<span style="color:#7a6a5a">— 未开放</span>'
         : (retroAdventDone()
             ? `<span style="color:#9ccc65">✅ 已领</span>${reward ? ` <span style="color:#9ccc65;font-weight:700">${escapeHtml(reward)}</span>` : ''}`
             : '<span style="color:#ffb266">⏳ 未领</span>');
-    return `<div>📅 签到：${attend} · ${escOrDash(st.message)}</div>`
+    return `<div>📅 签到：${attend}</div>`
         + `<div style="margin-top:4px;color:#a89680;font-size:11px">🎄 圣诞日历：${adv}</div>`;
 };
 const aftershockCellHtml = giftCell({ rewardKey: AFTERSHOCK_ADVENT_LAST_REWARD_KEY, season: aftershockAdventInSeason, done: aftershockAdventDone });
@@ -11492,6 +11688,14 @@ const mseCellHtml = st => {
     return `<div>${line('daily')}</div><div style="margin-top:4px">${line('advent')}</div>`
         + `${statusFootnoteHtml(st)}`;
 };
+// 2026-12-15：torrent.desi /events 明确「无活动」的判定（inactive + 空活动文案），
+// 供面板脚注行与「📅 每日奖励」操作链接共用。带诊断信息的 inactive（如页面结构变化）不算无活动。
+const tdsHasNoEvent = st => !!(st && st.status === 'inactive'
+    && /活动列表为空|活动已全部过期|均无今日活动|无活动可领取/.test(String(st.message || '')));
+// 2026-12-15：/events 无活动但每日免费转已领（该站每天真正要做的是免费转），
+// 状态 chip 应显示「今日已领」而非误导性的「💤 无活动」。返回 already 作为覆盖状态。
+const tdsChipOverride = (host, st) =>
+    (host === TDS_HOST && tdsHasNoEvent(st) && tdsSlotDone()) ? 'already' : null;
 const tdsCellHtml = st => {
     const reward = GM_getValue(TDS_SLOT_LAST_REWARD_KEY, '');
     const slot = getSiteStatus(TDS_HOST, 'slot');
@@ -11500,8 +11704,11 @@ const tdsCellHtml = st => {
         : (slot && slot.status === 'already'
             ? '<span style="color:#9ccc65">今日已用完</span>'
             : '<span style="color:#ffb266">⏳ 未领</span>');
+    // 2026-12-15：/events 探测照常执行（SITE_PROBES 不改），但确认「无活动」时不再显示
+    // 「💤 无活动 · 活动列表为空」脚注行，只保留老虎机行；有活动（available/claimed/already）
+    // 与带诊断信息的 inactive（如页面结构变化）照常显示，避免误隐藏真实故障。
     return `<div>🎰 每日免费转：${slotHtml}</div>`
-        + `${statusFootnoteHtml(st)}`;
+        + (tdsHasNoEvent(st) ? '' : `${statusFootnoteHtml(st)}`);
 };
 const dpCellHtml = st => {
     const next = dpSpinNextTs();
@@ -11543,8 +11750,16 @@ const multiTaskCellHtml = host => st => {
         const msg = has && s.message ? ` · ${escOrDash(s.message)}` : '';
         return `${label}：<b>${escapeHtml(text)}</b>${msg}`;
     };
-    return `<div>${lineHtml('🎁 每日奖励', ev, '没有每日奖励')}</div>`
-        + `<div style="margin-top:4px">${lineHtml('🎡 转盘', sp, '没有转盘')}</div>`;
+    // 2026-12-14：polishtorrent / myfunzone 共用此渲染。/events 没有活动（探针写入 status=empty）
+    // 时不显示「🎁 每日奖励：没有」整行，只保留转盘行；未探测到有效 event 状态的历史占位也不显示，
+    // 避免误导。注意：这里只改 UI 显示，SITE_PROBES 里的 /events 探测照常执行（用户要求保持探测）。
+    // 2026-12-14：兼容旧脚本写入的历史残留——之前「手动只领 /events 无活动」写的是
+    // skip「今日没有活动安排」（24h 内有效），升级后不重新探测就一直显示；这类残留同样隐藏。
+    const staleNoEventSkip = ev && ev.status === 'skip' && /没有活动安排/.test(ev.message || '');
+    const showEvents = valid(ev) && ev.status !== 'empty' && !staleNoEventSkip;
+    const eventsLine = showEvents ? `<div>${lineHtml('🎁 每日奖励', ev, '没有每日奖励')}</div>` : '';
+    return eventsLine
+        + `<div${eventsLine ? ' style="margin-top:4px"' : ''}>${lineHtml('🎡 转盘', sp, '没有转盘')}</div>`;
 };
 
 /** UNIT3D 同站多个 /events/N：探测阶段每项奖励都留档，UI 逐行显示，不再被最后一项覆盖 */
@@ -11593,7 +11808,7 @@ const CELL_RENDERERS = {
     'luminarr.me': ugGiftCellHtml('luminarr.me'),
     'homiehelpdesk.net': ugGiftCellHtml('homiehelpdesk.net'),
     'oldtoons.world': otwCellHtml,
-    'bithorlo.site': bhoCellHtml,
+    [BHO_HOST]: bhoCellHtml,
     'fileiplay.org': fipCellHtml,
     'dasunerwartete.biz': duCellHtml,
     'torrent.desi': tdsCellHtml,
@@ -11631,8 +11846,12 @@ function actionHtmlFor(host, st, isPromoted) {
             ? ` · <a href="${buildClaimUrl(host, 'advent')}" target="_blank">🎄 圣诞日历</a>` : '';
         html = `<a href="${buildClaimUrl(host)}" target="_blank">📅 签到</a>${advLink} · <a href="#" data-retry="${host}">重试</a>`;
     } else if (host === TDS_HOST) {
-        html = `<a href="https://${TDS_HOST}/events${CLAIM_HASH}" target="_blank">📅 每日奖励</a>`
-            + ` · <a href="https://${TDS_HOST}${TDS_SLOT_PATH}${CLAIM_HASH}" target="_blank">🎰 免费转</a>`
+        // 2026-12-15：/events 无活动时不显示「📅 每日奖励」操作链接，有活动再显示；免费转每天都有，始终保留。
+        const eventsLink = tdsHasNoEvent(st)
+            ? ''
+            : `<a href="https://${TDS_HOST}/events${CLAIM_HASH}" target="_blank">📅 每日奖励</a> · `;
+        html = eventsLink
+            + `<a href="https://${TDS_HOST}${TDS_SLOT_PATH}${CLAIM_HASH}" target="_blank">🎰 免费转</a>`
             + ` · <a href="#" data-retry="${host}">重试</a>`;
     } else if (host === MSE_HOST) {
         html = `<a href="${buildClaimUrl(host, 'daily')}" target="_blank">📅 Daily login</a>`
@@ -11699,13 +11918,21 @@ function actionHtmlFor(host, st, isPromoted) {
     return html;
 }
 
+// 2026-12-15：操作列排版。actionHtmlFor 产出的是「A · B · C」纯文本串，在 16% 窄列里
+// 换行会把「日志」「重试」拆成两半、分隔符「·」落到行首。统一转成 flex-wrap 的 chip，
+// 每个操作整块换行（nowrap），既不拆字也不出现行首孤点。集中在这里转换，不动各站点分支。
+function actionsCellHtml(actions) {
+    const parts = String(actions || '').split(' · ').map(s => s.trim()).filter(Boolean);
+    return `<div class="pt-acts">${parts.map(p => `<span class="pt-act">${p}</span>`).join('')}</div>`;
+}
+
 /** 站点表格行（活跃表 / 已停止表共用） */
 function rowHtml({ host, tag = '', failBadge = '', note = '', sub = '', cls, statusText, code = '', msg, actions }) {
     return `<tr>`
         + `<td><div class="host">${siteIconHtml(host)}<div class="host-body"><div class="host-name"><a href="https://${escapeHtml(host)}/${VIEW_HASH}" target="_blank" rel="noopener noreferrer" title="纯打开网页（不触发领取），手动核对是否已领">${escapeHtml(host)}</a>${tag}${failBadge}</div>${note}${sub}</div></div></td>`
         + `<td class="${cls}"><span class="pt-chip">${statusText}</span>${code}</td>`
         + `<td class="msg">${msg}</td>`
-        + `<td>${actions}</td>`
+        + `<td class="pt-actions-cell">${actionsCellHtml(actions)}</td>`
         + `</tr>`;
 }
 
@@ -11752,7 +11979,10 @@ function renderTable() {
     tbody.innerHTML = hosts.map(host => {
         const cfg = activeSites[host];
         const st = getSiteStatus(host);
-        const label = STATUS_LABELS[st.status] || st.status;
+        // 2026-12-15：torrent.desi /events 无活动但免费转已领 → chip 显示「今日已领」，
+        // 不显示误导性的「💤 无活动」；底层 st 不变，格子渲染/诊断码/操作列仍按真实状态。
+        const chipStatus = tdsChipOverride(host, st) || st.status;
+        const label = STATUS_LABELS[chipStatus] || chipStatus;
         const renderer = CELL_RENDERERS[host];
         // 单个站点渲染异常不应拖垮整张表（曾因 hdtCellHtml 抛错导致面板整体卡在「加载中」）
         let msg;
@@ -11766,7 +11996,7 @@ function renderTable() {
             ? `<span class="fail-badge" title="连续失败次数">⚠ ${failCount}/${AUTO_SCAN_CFG.failureThreshold}</span>` : '';
         return rowHtml({
             host, tag, failBadge, note,
-            cls: `st-${st.status}`, statusText: label, code: diagCodeHtml(st), msg,
+            cls: `st-${chipStatus}`, statusText: label, code: diagCodeHtml(st), msg,
             actions: actionHtmlFor(host, st, isPromoted),
         });
     }).join('');
@@ -12173,6 +12403,8 @@ async function main() {
     if (GM_getValue(AUTO_SCAN_ENABLED, false) === true) checkDailyReset();
     migrateRenamedSites();
     migrateTorrentMastersDomain();
+    migrateBhoDomain();
+    migrateTdsNoEventDemote();
     migrateResumedSites();
     migrateAuthDetection();
     cleanupStalePending();

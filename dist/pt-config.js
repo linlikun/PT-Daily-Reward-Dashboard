@@ -76,10 +76,10 @@ var PT_CONFIG = (function () {
         // 当天卡片是 .events__prize-icon--today-unclaimed + form POST /giveaways/N/claims（_token）。
         'luminarr.me': { handler: 'ugiftform', rewardPath: '/giveaways/3' },
         'homiehelpdesk.net': { handler: 'ugiftform', rewardPath: '/giveaways/8' },
-        // bithorlo.site 圣诞日历：真实入口是 /index/#bho-advent（不是 /），
+        // zcore.hu（原 bithorlo.site，2026-12-14 域名迁移）圣诞日历：真实入口 /index/#bho-advent（不是 /），
         // 首页 #bho-advent 的 <details> 折叠块，每格是
-        // POST /api/bho-winter.php 的原生表单（csrf + action=claim + day），没有独立 JSON API。
-        'bithorlo.site': { handler: 'bhowedvent', rewardPath: '/index/' },
+        // POST /api/bho-winter.php 的原生表单（csrf + action=claim + day），没有独立 JSON API。协议未变。
+        'zcore.hu': { handler: 'bhowedvent', rewardPath: '/index/' },
         // fileiplay.org 圣诞日历：/advent/christmas-2026 是独立活动页（不是 UNIT3D /events），
         // 领取走 JSON API POST /advent/christmas-2026/claim，body {"day":N} + X-CSRF-TOKEN。
         'fileiplay.org': { handler: 'fipadvent', rewardPath: '/advent/christmas-2026' },
@@ -133,8 +133,8 @@ var PT_CONFIG = (function () {
         // 领取以页面状态为准，这里给日期键一个稳定兜底时区。
         'luminarr.me': 'UTC',
         'homiehelpdesk.net': 'UTC',
-        // bithorlo.site 圣诞日历：匈牙利语站，December 1–24 按欧洲中部时间开格。
-        'bithorlo.site': 'Europe/Budapest',
+        // zcore.hu（原 bithorlo.site）圣诞日历：匈牙利语站，December 1–24 按欧洲中部时间开格。
+        'zcore.hu': 'Europe/Budapest',
         // fileiplay.org 圣诞日历：页面 data-next-time 显示下一个礼物在 00:00+00:00 开放，日界即 UTC。
         'fileiplay.org': 'UTC',
         // torrent.desi：站点本地时区（IST），每日免费转与 /events 每日奖励同一天界。
