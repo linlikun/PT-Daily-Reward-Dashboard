@@ -77,5 +77,7 @@
   "generation-free.org":     { "handler": "gfadvent", "rewardPath": "/christmas-calendar" },
   "alabala.net":             { "handler": "alaadvent", "rewardPath": "/events.php?id=1" },
   "gemini-tracker.org":      { "handler": "unit3d" },
-  "dasunerwartete.biz":      { "handler": "duadvent", "rewardPath": "/weih.php" }
+  "dasunerwartete.biz":      { "handler": "duadvent", "rewardPath": "/weih.php" },
+  "torrentleech.cc":         { "handler": "tlgift", "rewardPath": "/profile/linlikun/gifts" },
+  "herobit.info":            { "handler": "hbadvent", "rewardPath": "/advent.php" }
 }

@@ -2,11 +2,11 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.31-blue)
+![version](https://img.shields.io/badge/version-11.0.32-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
-支持 **78 个站点**，覆盖 Unit3D 系活动页、以及二十余个有独立玩法的站点（转盘、签到、南瓜、抽奖、圣诞日历）。所有领取都在后台静默完成，不抢焦点、不打断你正在做的事。
+支持 **80 个站点**，覆盖 Unit3D 系活动页、以及二十余个有独立玩法的站点（转盘、签到、南瓜、抽奖、圣诞日历）。所有领取都在后台静默完成，不抢焦点、不打断你正在做的事。
 
 ---
 
@@ -92,7 +92,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 
 ## 支持的站点
 
-按处理器分为 38 类，共 78 个站点：
+按处理器分为 40 类，共 80 个站点：
 
 | 处理器 | 站点数 | 说明 |
 |---|---|---|
@@ -104,6 +104,8 @@ Tampermonkey 菜单里还有几个排查用的开关：
 | `majomadvent` | 1 | MajomParade 圣诞日历（固定 AJAX 协议，不开 tab） |
 | `alaadvent` | 1 | Alabala 32 天日历 |
 | `dbadvent` | 1 | DiabloTorrent da-door 日历 |
+| `tlgift` | 1 | TorrentLeech 圣诞礼物日历（`/profile/<user>/gifts`，GMT 日界） |
+| `hbadvent` | 1 | HeroBit 匈牙利 24 门圣诞日历（`/advent.php`，服务端当天门 + POST `day=N`） |
 | `bbadvent` | 1 | Bitbazis 3D 日历 |
 | `tmadvent` | 1 | TorrentMasters 日历 |
 | `punckadvent` | 1 | Punck-Tracker 日历 |
@@ -141,8 +143,8 @@ Tampermonkey 菜单里还有几个排查用的开关：
 **Unit3D 系（39）**
 3dvault.org · capybarabr.com · darkpeers.org · dreadvault.org · eiga.moi · emu-warez.com · f1carreras.xyz · gemini-tracker.org · hd-united.vn · hellenic-hd.cc · immortuos.life · itatorrents.xyz · jme-reunit3d.de · lat-team.com · malayabits.cc · midnightscene.cc · nirvana.li · nordicq.org · onlyencodes.cc · podzemlje.net · portugas.org · rastastugan.org · reelflix.cc · retro-movies.club · samaritano.cc · seedpool.org · sextorrent.myds.me · shareisland.org · skipthecommercials.xyz · thorhub.eu · torrent.desi · torrenteros.org · torrentland.li · tracker.milnueve.cc · tracker.teamflix.cc · turkseed.com · upload.cx · upscalevault.com · znth.cx
 
-**独立玩法（39）**
-0dayfiles.net · aftershock.hu · alabala.net · bigcore.eu · bitbazis.net · bitporn.eu · c411.org · clearjav.com · czteam.me · dasunerwartete.biz · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retrotoon.world · seedcore.net · shadow.vip3ra.org · torrentmasters.pro · tracker.vietmediaf.store · v3x.club · yu-scene.net · zcore.hu
+**独立玩法（41）**
+0dayfiles.net · aftershock.hu · alabala.net · bigcore.eu · bitbazis.net · bitporn.eu · c411.org · clearjav.com · czteam.me · dasunerwartete.biz · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · herobit.info · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retrotoon.world · seedcore.net · shadow.vip3ra.org · torrentleech.cc · torrentmasters.pro · tracker.vietmediaf.store · v3x.club · yu-scene.net · zcore.hu
 
 </details>
 
@@ -248,6 +250,19 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.32
+12/16 本地攒批的 3 项改动压缩为一个版本统一发版。站点数 78 → 80、处理器 38 → 40 类。按主题归并：
+
+**新增站点（2 项）**
+- `torrentleech.cc` 圣诞礼物日历（12/15–1/1，GMT 日界）：新增 `tlgift` handler，探测即领取——读 `/profile/<user>/gifts` 当天格判可领/已领/错过/未开放，`POST /user/account/claim.gift`（`date` + 页面动态提取的 `giftUserID`）直领，回执写日期/奖励键、失败回读幂等兜底；礼物页路径与 userID 均动态发现，接入双域名 @match、面板渲染、操作链接与手动打开自动领取
+- `herobit.info` 圣诞日历（12/1–24，Europe/Budapest）：新增 `hbadvent` handler，`POST /advent.php`（`day=N`）直领；24 扇门 DOM 乱序，按服务端 `is-today`/`is-open`/`is-past` 标记定位当天门判 5 态，回执奖励去前缀入键；接入面板、操作链接、双域名 @match 与手动打开自动领取
+
+**流水线状态修复（1 项）**
+- `polishtorrent.top` / `myfunzone.org` 转盘在一键流水线里已实际旋转领取、面板却恒显示「🎁 检测到可领取 · 转盘可领取」：流水线 tab 无 `pt_task` 参数，`finishClaim` 旧逻辑只写主状态没写 `spin` 子状态，面板读的子状态仍停在探测时的 `available`；改为无参数时按落地页补判子任务（`/wheel` `/spin` → spin、`/events` → event）写子状态再聚合主状态，手动与自动路径一致
+
+**版本同步**
+- CDN 资源版本号同步为 `?v=11.0.32`（含 `pt-core.js` / `pt-config.js`）
 
 ### 11.0.31
 12/14–12/15 本地攒批的 16 项改动压缩为一个版本统一发版。站点数 78、处理器 38 类不变。按主题归并：

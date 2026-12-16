@@ -102,6 +102,16 @@ var PT_CONFIG = (function () {
         // rewardPath: '/events' 让页内导航直接读活动列表（列表已过滤掉刮刮卡），
         // 不会再靠 autoDetectRewardPath 打分把 /events/14 捡回来。
         'samaritano.cc': { handler: 'unit3d', rewardPath: '/events', skipEventPaths: ['/events/14'] },
+        // torrentleech.cc 圣诞礼物：/profile/<user>/gifts 是自制礼物日历（不是 UNIT3D /events），
+        // 领取走 JSON API POST /user/account/claim.gift（date=YYYY-MM-DD&userID=<giftUserID>，
+        // X-Requested-With: XMLHttpRequest），回执 {"perk":"10 GB of upload Credit"}。
+        // 每天 GMT 00:00–23:59 仅 1 份（12/15–1/1），日界 UTC；CDN 滞后时本地兜底。
+        'torrentleech.cc': { handler: 'tlgift', rewardPath: '/profile/linlikun/gifts' },
+        // herobit.info 圣诞日历：/advent.php 是自制 24 门日历（不是 UNIT3D /events），
+        // 当天门由服务端标记 is-today，领取 POST /advent.php（body day=N +
+        // X-Requested-With），回执 {"error":false,"text":"Jutalmad: ..."}。
+        // 门 DOM 乱序须按服务端当天门匹配；12/1–24，欧洲中部时间日界；CDN 滞后本地兜底。
+        'herobit.info': { handler: 'hbadvent', rewardPath: '/advent.php' },
     };
 
     // 时区同理：CDN 的 timezone.json 还没刷新时，按站点本地午夜判定当日门。
@@ -158,6 +168,10 @@ var PT_CONFIG = (function () {
         'huntorrent.org': 'Europe/Budapest',
         // diablotorrent.net 历史页落款 2026-12-05 03:42:50（材料抓于北京时间 12/5 10:48），即 UTC。
         'diablotorrent.net': 'UTC',
+        // torrentleech.cc 礼物页明示「from 00:00 to 23:59 of each day (in GMT Time Zone)」。
+        'torrentleech.cc': 'UTC',
+        // herobit.info 匈牙利语站：页面 serverTime 12/16 03:27 对北京 10:27（UTC+1 冬令时）。
+        'herobit.info': 'Europe/Budapest',
     };
 
     // 维护中站点：until 之前完全不探测（不占扫描时间、不计失败），到期自动回到常规探测

@@ -55,5 +55,7 @@
   "huntorrent.org":              "Europe/Budapest",
   "bitbazis.net":                 "Europe/Budapest",
   "diablotorrent.net":            "UTC",
-  "dasunerwartete.biz":          "Europe/Berlin"
+  "dasunerwartete.biz":          "Europe/Berlin",
+  "torrentleech.cc":              "UTC",
+  "herobit.info":                 "Europe/Budapest"
 }
