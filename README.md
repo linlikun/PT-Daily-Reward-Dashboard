@@ -2,11 +2,11 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.32-blue)
+![version](https://img.shields.io/badge/version-11.0.33-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
-支持 **80 个站点**，覆盖 Unit3D 系活动页、以及二十余个有独立玩法的站点（转盘、签到、南瓜、抽奖、圣诞日历）。所有领取都在后台静默完成，不抢焦点、不打断你正在做的事。
+支持 **82 个站点**，覆盖 Unit3D 系活动页、以及二十余个有独立玩法的站点（转盘、签到、南瓜、抽奖、圣诞日历）。所有领取都在后台静默完成，不抢焦点、不打断你正在做的事。
 
 ---
 
@@ -92,7 +92,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 
 ## 支持的站点
 
-按处理器分为 40 类，共 80 个站点：
+按处理器分为 42 类，共 82 个站点：
 
 | 处理器 | 站点数 | 说明 |
 |---|---|---|
@@ -109,6 +109,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 | `bbadvent` | 1 | Bitbazis 3D 日历 |
 | `tmadvent` | 1 | TorrentMasters 日历 |
 | `punckadvent` | 1 | Punck-Tracker 日历 |
+| `bladvent` | 1 | BeLoad 匈牙利 24 门圣诞日历（`/adventinaptar.php`，服务端当天门 + POST `day=N`） |
 | `bigcoreadvent` | 1 | BigCore 日历 |
 | `meseadvent` | 1 | Mese-Vilag 日历 |
 | `happypadvent` | 1 | HappyFappy 日历 |
@@ -131,6 +132,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 | `myfunzone` | 1 | MyFunZone 转盘 + 每日奖励 |
 | `filelist` | 1 | FileList 转盘 |
 | `docspediawheel` | 1 | Docspedia 转盘 |
+| `pmrwheel` | 1 | TrackerPMR 转盘（UTC+4，again 累积机会） |
 | `vmfspin` | 1 | Vietmedia 转盘 |
 | `otwspin` | 1 | OldToons 每日奖励 + 转盘 |
 | `cjadvent` | 1 | ClearJav 自制 31 天日历 |
@@ -143,8 +145,8 @@ Tampermonkey 菜单里还有几个排查用的开关：
 **Unit3D 系（39）**
 3dvault.org · capybarabr.com · darkpeers.org · dreadvault.org · eiga.moi · emu-warez.com · f1carreras.xyz · gemini-tracker.org · hd-united.vn · hellenic-hd.cc · immortuos.life · itatorrents.xyz · jme-reunit3d.de · lat-team.com · malayabits.cc · midnightscene.cc · nirvana.li · nordicq.org · onlyencodes.cc · podzemlje.net · portugas.org · rastastugan.org · reelflix.cc · retro-movies.club · samaritano.cc · seedpool.org · sextorrent.myds.me · shareisland.org · skipthecommercials.xyz · thorhub.eu · torrent.desi · torrenteros.org · torrentland.li · tracker.milnueve.cc · tracker.teamflix.cc · turkseed.com · upload.cx · upscalevault.com · znth.cx
 
-**独立玩法（41）**
-0dayfiles.net · aftershock.hu · alabala.net · bigcore.eu · bitbazis.net · bitporn.eu · c411.org · clearjav.com · czteam.me · dasunerwartete.biz · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · herobit.info · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retrotoon.world · seedcore.net · shadow.vip3ra.org · torrentleech.cc · torrentmasters.pro · tracker.vietmediaf.store · v3x.club · yu-scene.net · zcore.hu
+**独立玩法（43）**
+0dayfiles.net · aftershock.hu · alabala.net · beload.org · bigcore.eu · bitbazis.net · bitporn.eu · c411.org · clearjav.com · czteam.me · dasunerwartete.biz · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · herobit.info · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retrotoon.world · seedcore.net · shadow.vip3ra.org · torrentleech.cc · torrentmasters.pro · trackerpmr.com · tracker.vietmediaf.store · v3x.club · yu-scene.net · zcore.hu
 
 </details>
 
@@ -250,6 +252,19 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.33
+12/18 本地攒批的 3 项改动压缩为一个版本统一发版。站点数 82、处理器 42 类不变（新增 2 站已在上一日志段计入）。按主题归并：
+
+**新增站点（2 项）**
+- `beload.org` 匈牙利 24 门圣诞日历（12/1–24，Europe/Budapest）：复用共享匈牙利日历引擎（`bladvent`），按 `data-day` 定位当天门判 `is-today`/`is-open`/`is-locked` 三态（DOM 乱序），`POST /adventinaptar.php`（`kat=yes&day=N`）直领，回执 `price` 作奖励；接入站点表、时区、面板、操作链接与双域名 @match
+- `trackerpmr.com` 每日转盘（UTC+4）：新增 `pmrwheel`，读页内 `#wh-data` JSON 取 token/状态，`POST /wheel.php`（multipart `a=spin`+`wh_t`）直领，`won.t=again` 时用累积机会在 `PMR_MAX_SPINS=4` 上限内继续；以服务端 `state.next`（UTC+4 次日午夜）作幂等窗口，绕开本地时差；探针即领取不开 tab，接入面板/操作链接/时区/手动打开自动领取
+
+**奖励文案纠正（1 项）**
+- `trackerpmr.com` 转出「5 ГБ к рейтингу」（即 5GB 上传）时奖励文案错误：站点回执 `won.up` 给的是字节数 `5368709120`（=5×1024³）、`title` 有时无「ГБ」→ 新增字节转 GB 归一化，统一输出「5GB上传」；已领面板读旧缓存时同步归一化，无需清缓存即显示正确；again→实奖连转时过滤中间态「额外旋转机会」
+
+**版本同步**
+- CDN 资源版本号同步为 `?v=11.0.33`（含 `pt-core.js` / `pt-config.js`）
 
 ### 11.0.32
 12/16 本地攒批的 3 项改动压缩为一个版本统一发版。站点数 78 → 80、处理器 38 → 40 类。按主题归并：

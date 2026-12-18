@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.32
+// @version      11.0.33
 // @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板；借鉴 PT-depiler 架构加入统一响应诊断（CF/登录契约/HTTP 码/SSL 不兼容）和 UI 诊断码；新增每日首次打开自动执行「重置今日→扫描全部→串行领取」流水线；🎁 悬浮球可拖动并记住位置
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
@@ -14,6 +14,7 @@
 // @match        https://mese-vilag.net/*
 // @match        https://bigcore.eu/*
 // @match        https://punck-tracker.net/*
+// @match        https://beload.org/*
 // @match        https://torrentmasters.pro/*
 // @match        https://torrentmasters.org/*
 // @match        https://majomparade.eu/*
@@ -96,12 +97,14 @@
 // @match        https://www.torrentleech.cc/*
 // @match        https://herobit.info/*
 // @match        https://www.herobit.info/*
+// @match        https://trackerpmr.com/*
+// @match        https://www.trackerpmr.com/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.32
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.32
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.32
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.32
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.32
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.33
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.33
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.33
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.33
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.33
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -113,8 +116,8 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.32
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-config.js?v=11.0.32
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.33
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-config.js?v=11.0.33
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -540,6 +543,10 @@ const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       PUNCK_ADVENT_LAST_DATE_KEY   = 'pt_punck_advent_last_date',
       PUNCK_ADVENT_LAST_REWARD_KEY = 'pt_punck_advent_last_reward',
       PUNCK_ADVENT_ATTEMPT_KEY     = 'pt_punck_advent_last_attempt',
+      // beload.org 圣诞日历（同一套匈牙利日历 POST /adventinaptar.php，kat=yes&day=N）
+      BL_ADVENT_LAST_DATE_KEY   = 'pt_bl_advent_last_date',
+      BL_ADVENT_LAST_REWARD_KEY = 'pt_bl_advent_last_reward',
+      BL_ADVENT_ATTEMPT_KEY     = 'pt_bl_advent_last_attempt',
       // torrentmasters.pro 圣诞日历（POST /advent/，kat=yes&day=N；旧 .org 域名已关停）
       TM_ADVENT_LAST_DATE_KEY   = 'pt_tm_advent_last_date',
       TM_ADVENT_LAST_REWARD_KEY = 'pt_tm_advent_last_reward',
@@ -632,6 +639,11 @@ const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       DP_SPIN_LAST_REWARD_KEY = 'pt_docspedia_spin_last_reward',
       DP_SPIN_ATTEMPT_KEY     = 'pt_docspedia_spin_last_attempt',
       DP_SPIN_NEXT_KEY        = 'pt_docspedia_spin_next',
+      // trackerpmr.com 每日转盘（/wheel.php → multipart POST a=spin&wh_t，won.t=again 累积次数）
+      PMR_WHEEL_LAST_DATE_KEY   = 'pt_pmr_wheel_last_date',
+      PMR_WHEEL_LAST_REWARD_KEY = 'pt_pmr_wheel_last_reward',
+      PMR_WHEEL_ATTEMPT_KEY     = 'pt_pmr_wheel_last_attempt',
+      PMR_WHEEL_NEXT_KEY        = 'pt_pmr_wheel_next',
       PG_CALENDAR_LAST_DATE_KEY     = 'pt_pg_calendar_last_date',
       PG_CALENDAR_LAST_REWARD_KEY   = 'pt_pg_calendar_last_reward',
       PG_CALENDAR_ATTEMPT_KEY       = 'pt_pg_calendar_last_attempt',
@@ -4722,6 +4734,8 @@ const claimOnHappyAdvent = guardLogin(happyAdventProbe);
 const MESE_HOST = 'mese-vilag.net';
 const BIGCORE_HOST = 'bigcore.eu';
 const PUNCK_HOST = 'punck-tracker.net';
+// 2026-12-18：beload.org 圣诞日历，同一套匈牙利日历脚本（POST /adventinaptar.php，kat=yes&day=N）。
+const BL_HOST = 'beload.org';
 // 2026-12-12：torrentmasters.org 域名已关停（/advent/ 实测 HTTP 503），圣诞日历迁到 torrentmasters.pro。
 const TM_HOST = 'torrentmasters.pro';
 const TM_OLD_HOST = 'torrentmasters.org';
@@ -4733,6 +4747,7 @@ const HU_ADVENT_PATH = '/adventinaptar.php';
 const MESE_ADVENT_PATH = HU_ADVENT_PATH;
 const BIGCORE_ADVENT_PATH = HU_ADVENT_PATH;
 const PUNCK_ADVENT_PATH = HU_ADVENT_PATH;
+const BL_ADVENT_PATH = HU_ADVENT_PATH;
 // torrentmasters.pro 用同一套匈牙利日历脚本，但入口是 /advent/（不是 /adventinaptar.php）。
 const TM_ADVENT_PATH = '/advent/';
 const MESE_ADVENT_COOLDOWN = 30 * MIN;
@@ -4755,6 +4770,12 @@ const HU_ADVENT_HOSTS = {
         date: PUNCK_ADVENT_LAST_DATE_KEY, reward: PUNCK_ADVENT_LAST_REWARD_KEY,
         attempt: PUNCK_ADVENT_ATTEMPT_KEY, tz: 'Europe/Budapest', path: PUNCK_ADVENT_PATH,
         postReferer: `https://${PUNCK_HOST}${HU_ADVENT_PATH}`,
+    },
+    // beload.org 抓包 Referer 就是 /adventinaptar.php；门用 .da-door.is-today/is-open 标记。
+    [BL_HOST]: {
+        date: BL_ADVENT_LAST_DATE_KEY, reward: BL_ADVENT_LAST_REWARD_KEY,
+        attempt: BL_ADVENT_ATTEMPT_KEY, tz: 'Europe/Budapest', path: BL_ADVENT_PATH,
+        postReferer: `https://${BL_HOST}${HU_ADVENT_PATH}`,
     },
     // torrentmasters.pro 抓包：POST /advent/，Referer 也是 /advent/；格子用 #nyeremeny_N。
     [TM_HOST]: {
@@ -4820,6 +4841,19 @@ function meseParseCalendar(html, day) {
     const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
     const clean = el => (el && (el.textContent || el.innerText) || '').replace(/\s+/g, ' ').trim();
     let reward = '';
+    // 2026-12-18 beload.org 风格：24 扇门 <button class="da-door is-today|is-open|is-locked" data-day="N">
+    // DOM 乱序，必须按 data-day 精确匹配当天门，不能按位置推算。
+    // is-open（无 disabled）且 caption 是奖励文案 → 已领；is-today → 当天可领；is-locked → 未开放。
+    const blDoor = doc.querySelector(`.da-door[data-day="${day}"]`);
+    if (blDoor) {
+        const cls = String(blDoor.className || '');
+        const caption = clean(blDoor.querySelector('.da-door-caption'));
+        // is-open 且 caption 变奖励文案（不再是 "December N."）才算已领；
+        // is-today 是当天可领，必须 already/success 都为 false 才能继续 POST 领取。
+        const opened = /is-open/.test(cls);
+        const rewardTxt = opened && caption && !/^December\b/i.test(caption) ? caption : '';
+        return { reward: rewardTxt, already: !!rewardTxt, success: false, blDoor: true };
+    }
     // torrentmasters / punck-tracker 风格：td.elem + #nyeremeny_N，
     // 未开为 "(Nincs nyitva)"，已开为 "(3,600 bónuszpont)" / "(500,00 MB feltöltés)"。
     const gift = doc.getElementById(`nyeremeny_${day}`);
@@ -4998,12 +5032,14 @@ async function meseAdventProbe(host = MESE_HOST) {
 }
 const bigcoreAdventProbe = () => meseAdventProbe(BIGCORE_HOST);
 const punckAdventProbe = () => meseAdventProbe(PUNCK_HOST);
+const blAdventProbe = () => meseAdventProbe(BL_HOST);
 const tmAdventProbe = () => meseAdventProbe(TM_HOST);
 const bbAdventProbe = () => meseAdventProbe(BB_HOST);
 // dispatchHandler 会传入 cfg；这里固定 host，避免 cfg 被误当 host 参数。
 const claimOnMeseAdvent = guardLogin(() => meseAdventProbe(MESE_HOST));
 const claimOnBigcoreAdvent = guardLogin(() => meseAdventProbe(BIGCORE_HOST));
 const claimOnPunckAdvent = guardLogin(() => meseAdventProbe(PUNCK_HOST));
+const claimOnBlAdvent = guardLogin(() => meseAdventProbe(BL_HOST));
 const claimOnTmAdvent = guardLogin(() => meseAdventProbe(TM_HOST));
 const claimOnBbAdvent = guardLogin(() => meseAdventProbe(BB_HOST));
 
@@ -7795,6 +7831,226 @@ async function dpSpinProbe() {
 // 探针即领取：只 POST mode=free，不开 tab、不点任何 Spin 按钮
 const claimOnDocspediaSpin = guardLogin(dpSpinProbe);
 
+// ---- trackerpmr.com 每日转盘（/wheel.php，俄罗斯站，网站时区固定 UTC+4）----
+// 真实请求（用户提供抓包）：multipart/form-data POST /wheel.php，字段 a=spin + wh_t=<token>，
+//   header accept: application/json / x-requested-with: XMLHttpRequest / Origin / Referer。
+//   token 与状态来自页面内嵌 <script type="application/json" id="wh-data">：
+//     {"t":"688a...","state":{"ready":true,"regular":true,"extra":0,"next":0,"now":...,"spins":0},...}
+//   回执：{"ok":1,"won":{"t":"again",...,"title":"Ещё одно вращение!"},
+//     "state":{"ready":true,"regular":false,"extra":1,"next":<unix>,"now":<unix>,...}}
+// 机制：每天 1 次常规免费转（regular），最多累积 3 次（extra）；转到 again（Ещё одно вращение）
+//   会奖励一次额外机会，可立即点「Крутить ещё」再转。state.ready 是服务端权威可转标志。
+// 幂等：用服务器下发的 state.next（UTC+4 次日午夜 unix 秒）作窗口，完全绕开用户本地 UTC+8 时差；
+//   用户强调「第二次点击/开第二个窗口/刷新页面都不会导致第二次旋转」——服务端已保证，脚本再以日期键兜底。
+const PMR_HOST = 'trackerpmr.com';
+const PMR_SPIN_PATH = '/wheel.php';
+const PMR_SPIN_COOLDOWN = 30 * MIN;
+const PMR_MAX_SPINS = 4; // 1 常规 + 最多累积 3 次，硬上限防 again 无限循环
+
+const pmrToday = () => getSiteToday(PMR_HOST);
+// 幂等窗口：优先服务器 next（绝对时间戳，不受时区影响），否则回退站点本地日期
+const pmrWindowId = () => {
+    const next = Number(GM_getValue(PMR_WHEEL_NEXT_KEY, 0)) || 0;
+    return next ? new Date(next).toISOString().slice(0, 16) : pmrToday();
+};
+const pmrSpinNext = () => Number(GM_getValue(PMR_WHEEL_NEXT_KEY, 0)) || 0;
+const pmrSpinDone = () => dayDone(PMR_WHEEL_LAST_DATE_KEY, PMR_HOST, pmrWindowId());
+const pmrSpinCooling = () => isCooling(PMR_WHEEL_ATTEMPT_KEY, PMR_SPIN_COOLDOWN);
+
+// 解析 #wh-data JSON（页面内嵌），失败再退回 <input name="wh_t"> + 文本状态
+function pmrParseWheel(html, doc) {
+    let data = null;
+    try {
+        const el = doc && doc.getElementById('wh-data');
+        if (el && el.textContent) data = JSON.parse(el.textContent);
+    } catch (e) {}
+    if (!data) {
+        const m = String(html || '').match(/<script[^>]+id=["']wh-data["'][^>]*>([\s\S]*?)<\/script>/i);
+        if (m) { try { data = JSON.parse(m[1]); } catch (e) {} }
+    }
+    if (!data) {
+        const inp = doc && doc.querySelector('input[name="wh_t"]');
+        if (inp && inp.value) data = { t: inp.value, state: {} };
+    }
+    if (!data || !data.t) return null;
+    const st = data.state || {};
+    return {
+        token: String(data.t).trim(),
+        ready: st.ready === true,
+        regular: st.regular === true,
+        extra: Number(st.extra) || 0,
+        next: Number(st.next) || 0,
+        now: Number(st.now) || 0,
+        spins: Number(st.spins) || 0,
+    };
+}
+
+// up 奖励（к рейтингу=上传流量）站点回执给的是字节数：5GB=5368709120=5*1024^3，
+// 也可能直接给 GB 数字或只写在 title「5 ГБ к рейтингу」里 → 统一归一成 GB 数字
+function pmrGbFromValue(v) {
+    const n = Number(String(v || '').replace(/[\s\u00a0]/g, '')) || 0;
+    if (!n) return 0;
+    const GB = 1073741824;
+    if (n >= GB && n % GB === 0) return n / GB;          // 整 GB 字节数（5368709120 → 5）
+    if (n > 1048576) return Math.round(n / GB * 10) / 10; // 非整 GB 字节数
+    return n;                                            // 已是 GB 数字
+}
+// 归一化已缓存的旧奖励文案：把「5368709120 GB 上传」这类字节数串修正为「5GB上传」，
+// 并去掉中间态「额外旋转机会 + 」，让已领面板无需清缓存即显示正确。
+function pmrNormRewardText(s) {
+    let t = String(s || '');
+    t = t.replace(/额外旋转机会\s*\+\s*/g, '');
+    t = t.replace(/(\d[\d\s\u00a0]*)\s*GB\s*上传/gi, (_, d) => `${pmrGbFromValue(d)}GB上传`);
+    return t;
+}
+
+// 格式化回执奖励：again 记为「额外机会」，其余按 won 字段拼奖励文案
+function pmrFormatReward(won) {
+    if (!won) return '';
+    const t = String(won.t || '');
+    if (t === 'again') return '额外旋转机会';
+    const title = String(won.title || '').trim();
+    if (t === 'jackpot') return '累积奖池';
+    if (t === 'vip') return `${won.days || 7} 天 VIP`;
+    if (t === 'up') {
+        // title「5 ГБ к рейтингу」优先；否则 won.up 是字节数 → 走 pmrGbFromValue 转 GB
+        const m = title.match(/(\d[\d\s\u00a0]*)\s*ГБ/i);
+        const raw = m ? m[1] : (won.up || won.amount || won.value || 0);
+        return `${pmrGbFromValue(raw)}GB上传`;
+    }
+    if (t === 'bonus') return `${won.bonus || won.amount || ''} BON`.replace(/\s+/g, ' ').trim();
+    if (t === 'x2') return '倍数 ×2';
+    if (t === 'free') return '3 天免费上传';
+    if (t === 'invite') return '5 个邀请';
+    if (t === 'item') return title || '随机物品';
+    return title || '已领取';
+}
+
+async function pmrReadWheelPage() {
+    let html;
+    if (HOST === PMR_HOST && location.pathname === PMR_SPIN_PATH && document.documentElement) {
+        html = document.documentElement.outerHTML;
+    } else {
+        const page = await robustFetch(`https://${PMR_HOST}${PMR_SPIN_PATH}`, {
+            credentials: 'include',
+            headers: { 'Accept': 'text/html,application/xhtml+xml', 'Referer': `https://${PMR_HOST}/` },
+            timeout: 15000,
+        }, 0, 1);
+        if (loginRedirected(page) || page.status === 401 || page.status === 403) return { auth: true };
+        if (page.status >= 500) return { maintenance: true, status: page.status };
+        if (!page.ok) return { error: `转盘页读取失败 (HTTP ${page.status})` };
+        html = await page.text();
+    }
+    if (looksLikeLoginHtml(html)) return { auth: true };
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const wheel = pmrParseWheel(html, doc);
+    if (!wheel) return { error: '未找到转盘 token（#wh-data / wh_t）' };
+    return wheel;
+}
+
+function pmrPostSpin(token) {
+    const boundary = `----WebKitFormBoundary${Math.random().toString(36).slice(2)}`;
+    const part = name => [`--${boundary}`, `Content-Disposition: form-data; name="${name}"`, '', ''].join('\r\n');
+    const body = [
+        part('a') + 'spin',
+        part('wh_t') + token,
+        `--${boundary}--`,
+        '',
+    ].join('\r\n');
+    return robustFetch(`https://${PMR_HOST}${PMR_SPIN_PATH}`, {
+        method: 'POST', credentials: 'include',
+        headers: {
+            'Accept': 'application/json',
+            'Content-Type': `multipart/form-data; boundary=${boundary}`,
+            'Origin': `https://${PMR_HOST}`,
+            'Referer': `https://${PMR_HOST}${PMR_SPIN_PATH}`,
+            'X-Requested-With': 'XMLHttpRequest',
+            'Sec-Fetch-Dest': 'empty',
+            'Sec-Fetch-Mode': 'cors',
+            'Sec-Fetch-Site': 'same-origin',
+        },
+        data: body,
+        timeout: 15000,
+    }, 0, 2);
+}
+
+async function pmrSpinProbe() {
+    // 已知下次重置时间未到且无累积机会 → 无需重试（服务端已保证当天不会再给常规次数）
+    const knownNext = pmrSpinNext();
+    if (knownNext > Date.now() && pmrSpinDone()) {
+        const cached = pmrNormRewardText(GM_getValue(PMR_WHEEL_LAST_REWARD_KEY, ''));
+        return { status: 'already', message: `每日转盘：今日已领${cached ? `（${cached}）` : ''} · 下次：${fmtClock(knownNext)}（网站时间 UTC+4，期间无需重试）` };
+    }
+    if (pmrSpinCooling()) return { status: 'skip', message: '每日转盘：刚尝试过，暂不重试' };
+
+    let page;
+    try { page = await pmrReadWheelPage(); }
+    catch (e) { return { status: 'failed', message: `转盘页读取异常：${e.message || e}` }; }
+    if (page.auth) return authResult('会话已过期，需要重新登录');
+    if (page.maintenance) return { status: 'maintenance', message: `站点错误 (HTTP ${page.status})` };
+    if (page.error) return { status: 'failed', message: page.error };
+
+    // 服务端明确不可转（ready=false）→ 今日已领完（含累积机会）
+    if (!page.ready) {
+        if (page.next > Date.now()) GM_setValue(PMR_WHEEL_NEXT_KEY, page.next * 1000);
+        markDayDone(PMR_WHEEL_LAST_DATE_KEY, PMR_HOST, pmrWindowId());
+        const cached = pmrNormRewardText(GM_getValue(PMR_WHEEL_LAST_REWARD_KEY, ''));
+        return { status: 'already', message: `每日转盘：今日机会已用完${cached ? `（${cached}）` : ''}${page.next > Date.now() ? ` · 下次：${fmtClock(page.next * 1000)}` : ''}` };
+    }
+
+    bumpRetryFail(PMR_WHEEL_ATTEMPT_KEY);
+    let token = page.token;
+    const rewards = [];
+    let lastState = null;
+    let won = 0;
+    for (let i = 0; i < PMR_MAX_SPINS; i++) {
+        log(`[PMRWheel] POST ${PMR_SPIN_PATH} · a=spin（第 ${i + 1} 次，wh_t=${token.slice(0, 8)}...）`);
+        let res;
+        try { res = await pmrPostSpin(token); }
+        catch (e) { return { status: 'failed', message: `领取异常：${e.message || e}` }; }
+        if (loginRedirected(res) || res.status === 401 || res.status === 403) return authResult('会话已过期，需要重新登录');
+        if (res.status >= 500) return { status: 'maintenance', message: `服务器错误 (HTTP ${res.status})` };
+        let data = null;
+        try { const t = (await res.text()).trim(); if (t) data = JSON.parse(t); } catch (e) {}
+        if (!res.ok) return { status: 'failed', message: `领取失败 (HTTP ${res.status})` };
+        if (!data || data.ok !== 1) {
+            // 服务端返回「今日已领/无可转机会」类文案 → 记为已领
+            const msg = String((data && (data.message || data.text)) || '').trim();
+            if (/already|used|tomorrow|завтра|нет|已领|机会/i.test(msg)) {
+                markDayDone(PMR_WHEEL_LAST_DATE_KEY, PMR_HOST, pmrWindowId());
+                return { status: 'already', message: `每日转盘：${msg || '今日已领'}` };
+            }
+            return { status: 'failed', message: `无法解析领取响应${msg ? `：${msg}` : ''}` };
+        }
+        won++;
+        const w = data.won || {};
+        const rw = pmrFormatReward(w);
+        if (rw) rewards.push(rw);
+        lastState = data.state || null;
+        log(`[PMRWheel] 回执 won.t=${w.t || '?'} · ${rw}${lastState ? ` · state.ready=${lastState.ready} extra=${lastState.extra}` : ''}`);
+        // again = 仍有机会，继续转；否则停止
+        const isAgain = w.t === 'again' || /Ещё одно вращение/i.test(String(w.title || ''));
+        const stillReady = lastState ? lastState.ready !== false : isAgain;
+        if (!isAgain || !stillReady) break;
+    }
+    if (!won) return { status: 'failed', message: '转盘未返回有效结果' };
+
+    // 记录服务器下次重置时刻（UTC+4 绝对时间戳）
+    if (lastState && Number(lastState.next) > Date.now() / 1000) {
+        GM_setValue(PMR_WHEEL_NEXT_KEY, Number(lastState.next) * 1000);
+    }
+    markDayDone(PMR_WHEEL_LAST_DATE_KEY, PMR_HOST, pmrWindowId());
+    bumpRetryFail(PMR_WHEEL_ATTEMPT_KEY);
+    // again（额外机会）只是中间态，真正入账的是后续实奖；有实奖时不再把「额外旋转机会」拼进最终文案
+    const realRewards = rewards.filter(v => v !== '额外旋转机会');
+    const finalRewards = realRewards.length ? realRewards : rewards;
+    const rewardText = finalRewards.filter((v, i, a) => a.indexOf(v) === i).join(' + ') || '已领取';
+    GM_setValue(PMR_WHEEL_LAST_REWARD_KEY, rewardText);
+    return { status: 'claimed', message: `每日转盘：已领取 ${rewardText}${won > 1 ? `（共转 ${won} 次）` : ''}` };
+}
+// 探针即领取：不开 tab、不点任何 Spin 按钮（避免「第二次点击/第二个窗口」重复旋转）
+const claimOnPmrWheel = guardLogin(pmrSpinProbe);
+
 // ---- UNIT3D 每日转盘（nordicbytes.org / peergarden.org）：Livewire 浮窗组件 ----
 // 两站界面与抓包完全一致：Livewire 3 所有交互都走 POST /livewire/update，
 // 必须带 _token(CSRF)、wire:snapshot + checksum、x-livewire、x-socket-id 和登录 Cookie，
@@ -8470,6 +8726,8 @@ const SITE_PROBES = {
     'mese-vilag.net': meseAdventProbe,
     'bigcore.eu': bigcoreAdventProbe,
     'punck-tracker.net': punckAdventProbe,
+    // beload.org 圣诞日历：探针即领取，POST /adventinaptar.php kat=yes&day=当天，不开 tab。
+    [BL_HOST]: blAdventProbe,
     // torrentmasters.pro 圣诞日历：探针即领取，POST /advent/ kat=yes&day=当天，不开 tab。
     'torrentmasters.pro': tmAdventProbe,
     // bitbazis.net 3D 圣诞日历：探针即领取，POST /adventinaptar.php kat=yes&day=当天，不开 tab。
@@ -8518,6 +8776,8 @@ const SITE_PROBES = {
     },
     // docspedia.world 免费转盘：探针即领取，阶段 1 只 POST mode=free，绝不碰付费转盘。
     'docspedia.world': dpSpinProbe,
+    // trackerpmr.com 每日转盘：探针即领取，POST a=spin&wh_t，won.t=again 时利用累积机会继续转，不开 tab。
+    [PMR_HOST]: pmrSpinProbe,
     'nordicbytes.org': nordicBytesProbe,
     'peergarden.org': peerGardenProbe,
     'dirtybytes.net': DIRTYBYTES_STATUS,
@@ -8855,6 +9115,7 @@ const buildClaimUrl = (host, mode = 'claim') => {
         return `https://${host}${tdsSlotNeedCheck() ? TDS_SLOT_PATH : '/events'}${hash}`;
     }
     if (host === DP_HOST) return `https://${DP_HOST}${DP_SPIN_PATH}${hash}`;
+    if (host === PMR_HOST) return `https://${PMR_HOST}${PMR_SPIN_PATH}${hash}`;
     if (host === 'znth.cx') {
         // 本站 /events 是 404，活动在 /giveaways/7；只认 /giveaways/N 的缓存，
         // 旧版遗留的 /events/N 缓存会让手动入口再次落到 404。
@@ -10267,6 +10528,7 @@ const SITE_HANDLERS = {
     meseadvent: claimOnMeseAdvent,
     bigcoreadvent: claimOnBigcoreAdvent,
     punckadvent: claimOnPunckAdvent,
+    bladvent: claimOnBlAdvent,
     tmadvent: claimOnTmAdvent,
     bbadvent: claimOnBbAdvent,
     majomadvent: claimOnMajomAdvent,
@@ -10280,6 +10542,7 @@ const SITE_HANDLERS = {
     ihdreel: claimOnIhdReel,
     otwspin: claimOnOtwSpin,
     docspediawheel: claimOnDocspediaSpin,
+    pmrwheel: claimOnPmrWheel,
     myfunzone: claimOnMyFunZoneWheel,
     polishtorrent: claimOnPolishTorrentWheel,
     dirtybytes: claimOnDirtyBytes,
@@ -10297,6 +10560,7 @@ function dispatchHandler(cfg) {
     if (HOST === MESE_HOST) return claimOnMeseAdvent(cfg);
     if (HOST === BIGCORE_HOST) return claimOnBigcoreAdvent(cfg);
     if (HOST === PUNCK_HOST) return claimOnPunckAdvent(cfg);
+    if (HOST === BL_HOST) return claimOnBlAdvent(cfg);
     if (HOST === TM_HOST) return claimOnTmAdvent(cfg);
     if (HOST === BB_HOST) return claimOnBbAdvent(cfg);
     if (HOST === DB_HOST) return claimOnDbAdvent(cfg);
@@ -10324,6 +10588,7 @@ function dispatchHandler(cfg) {
         });
     }
     if (HOST === DP_HOST) return claimOnDocspediaSpin(cfg);
+    if (HOST === PMR_HOST) return claimOnPmrWheel(cfg);
     const handler = cfg.handler || 'unit3d';
     if (handler === 'unit3d' || handler === 'infinityhd') {
         if (isOnEventPage()) return handleMultiEventClaim();
@@ -10446,9 +10711,11 @@ const RESET_GLOBAL_KEYS = [
     FIP_ADVENT_LAST_DATE_KEY, FIP_ADVENT_LAST_REWARD_KEY, FIP_ADVENT_ATTEMPT_KEY,
     TL_GIFT_LAST_DATE_KEY, TL_GIFT_LAST_REWARD_KEY, TL_GIFT_ATTEMPT_KEY,
     HB_ADVENT_LAST_DATE_KEY, HB_ADVENT_LAST_REWARD_KEY, HB_ADVENT_ATTEMPT_KEY,
+    BL_ADVENT_LAST_DATE_KEY, BL_ADVENT_LAST_REWARD_KEY, BL_ADVENT_ATTEMPT_KEY,
     DU_ADVENT_LAST_DATE_KEY, DU_ADVENT_LAST_REWARD_KEY, DU_ADVENT_ATTEMPT_KEY,
     TDS_SLOT_LAST_DATE_KEY, TDS_SLOT_LAST_REWARD_KEY, TDS_SLOT_ATTEMPT_KEY, TDS_SLOT_CHECK_TS_KEY,
     DP_SPIN_LAST_DATE_KEY, DP_SPIN_LAST_REWARD_KEY, DP_SPIN_ATTEMPT_KEY, DP_SPIN_NEXT_KEY,
+    PMR_WHEEL_LAST_DATE_KEY, PMR_WHEEL_LAST_REWARD_KEY, PMR_WHEEL_ATTEMPT_KEY, PMR_WHEEL_NEXT_KEY,
     PG_CALENDAR_LAST_DATE_KEY, PG_CALENDAR_LAST_REWARD_KEY, PG_CALENDAR_ATTEMPT_KEY,
     // 注意：TASK_LOCK_KEY / SCHED_LOCK_KEY / AUTO_SCAN_TIME_KEY 是跨标签页协调租约，
     // 绝不能由「重置今日」清掉，否则会把别的标签页正在执行的中控锁解散。
@@ -10562,10 +10829,12 @@ const HOST_STATE_KEYS = {
         'fileiplay.org': { keys: ['pt_fip_advent_last_date', 'pt_fip_advent_last_reward', 'pt_fip_advent_last_attempt'] },
         [TL_HOST]: { keys: [TL_GIFT_LAST_DATE_KEY, TL_GIFT_LAST_REWARD_KEY, TL_GIFT_ATTEMPT_KEY, TL_GIFTS_PATH_KEY] },
         [HB_HOST]: { keys: [HB_ADVENT_LAST_DATE_KEY, HB_ADVENT_LAST_REWARD_KEY, HB_ADVENT_ATTEMPT_KEY] },
+        [BL_HOST]: { keys: [BL_ADVENT_LAST_DATE_KEY, BL_ADVENT_LAST_REWARD_KEY, BL_ADVENT_ATTEMPT_KEY] },
         'dasunerwartete.biz': { keys: [DU_ADVENT_LAST_DATE_KEY, DU_ADVENT_LAST_REWARD_KEY, DU_ADVENT_ATTEMPT_KEY] },
         'alabala.net': { keys: ['pt_ala_advent_last_date', 'pt_ala_advent_last_reward', 'pt_ala_advent_last_attempt'] },
         'torrent.desi': { keys: ['pt_tds_slot_last_date', 'pt_tds_slot_last_reward', 'pt_tds_slot_last_attempt', 'pt_tds_slot_checked_ts'] },
         'docspedia.world': { keys: ['pt_docspedia_spin_last_date', 'pt_docspedia_spin_last_reward', 'pt_docspedia_spin_last_attempt', 'pt_docspedia_spin_next'] },
+        [PMR_HOST]: { keys: [PMR_WHEEL_LAST_DATE_KEY, PMR_WHEEL_LAST_REWARD_KEY, PMR_WHEEL_ATTEMPT_KEY, PMR_WHEEL_NEXT_KEY] },
         'peergarden.org': { keys: ['pt_pg_calendar_last_date', 'pt_pg_calendar_last_reward', 'pt_pg_calendar_last_attempt'] },
         'czteam.me': { keys: ['pt_cz_balance_before'] },
         'seedcore.net': { keys: ['pt_seedcore_bubble_before', 'pt_seedcore_date_before', 'pt_seedcore_bubble_reward_v1'] },
@@ -10772,6 +11041,7 @@ const hasIhdReelTask = makeHasTask({ host: IHD_HOST, season: ihdReelInSeason, do
 const hasMeseTask = () => hasHuAdventTask(MESE_HOST);
 const hasBigcoreTask = () => hasHuAdventTask(BIGCORE_HOST);
 const hasPunckTask = () => hasHuAdventTask(PUNCK_HOST);
+const hasBlTask = () => hasHuAdventTask(BL_HOST);
 const hasTmTask = () => hasHuAdventTask(TM_HOST);
 const hasBbTask = () => hasHuAdventTask(BB_HOST);
 // majomparade 圣诞日历：当天可领取且不在短冷却/失败冷却内才算任务。
@@ -10805,6 +11075,11 @@ const hasDocspediaTask = () => decideSiteAction(DP_HOST, {
     done: () => { const next = dpSpinNextTs(); return next ? next > Date.now() : dpSpinDone(); },
     cooling: dpSpinCooling,
     statePolicy: 'task', // 原版只看 failed 冷却，不抑制终态
+}) === 'claim';
+const hasPmrWheelTask = () => decideSiteAction(PMR_HOST, {
+    done: () => { const next = pmrSpinNext(); return next ? next > Date.now() : pmrSpinDone(); },
+    cooling: pmrSpinCooling,
+    statePolicy: 'task',
 }) === 'claim';
 
 const NEXT_TS_TABS = [
@@ -11241,6 +11516,7 @@ function pickWorkHosts() {
         if (h === MESE_HOST) return hasMeseTask();
         if (h === BIGCORE_HOST) return hasBigcoreTask();
         if (h === PUNCK_HOST) return hasPunckTask();
+        if (h === BL_HOST) return hasBlTask();
         if (h === TM_HOST) return hasTmTask();
         if (h === BB_HOST) return hasBbTask();
         if (h === MAJOM_HOST) return hasMajomTask();
@@ -11258,6 +11534,7 @@ function pickWorkHosts() {
         // torrent.desi：免费转与常规 /events 是两个独立任务，任一未完成都要进队列
         if (h === TDS_HOST) return hasTdsSlotTask() || needsRecheck(h);
         if (h === DP_HOST) return hasDocspediaTask();
+        if (h === PMR_HOST) return hasPmrWheelTask();
         if (h === 'filelist.io') return hasFilelistTask();
         if (h === IHD_HOST && ihdReelInSeason() && !ihdReelDone()) return hasIhdReelTask();
         return needsRecheck(h);
@@ -11938,6 +12215,7 @@ const huAdventCellHtml = host => {
 const meseCellHtml = huAdventCellHtml(MESE_HOST);
 const bigcoreCellHtml = huAdventCellHtml(BIGCORE_HOST);
 const punckCellHtml = huAdventCellHtml(PUNCK_HOST);
+const blCellHtml = huAdventCellHtml(BL_HOST);
 const tmCellHtml = huAdventCellHtml(TM_HOST);
 const bbCellHtml = huAdventCellHtml(BB_HOST);
 const ihdReelCellHtml = giftCell({ rewardKey: IHD_REEL_LAST_REWARD_KEY, season: ihdReelInSeason, done: ihdReelDone, cooling: ihdReelCooling });
@@ -12062,6 +12340,17 @@ const dpCellHtml = st => {
     return `<div>🎡 每日转盘（仅免费）：${spin}</div>`
         + `${statusFootnoteHtml(st)}`;
 };
+const pmrCellHtml = st => {
+    const next = pmrSpinNext();
+    const statusDone = st && ['claimed', 'already'].includes(st.status) && st.ts && Date.now() - st.ts < DAY;
+    const done = (pmrSpinDone() && (!next || next > Date.now())) || !!statusDone;
+    const reward = pmrNormRewardText(GM_getValue(PMR_WHEEL_LAST_REWARD_KEY, ''));
+    const spin = done
+        ? `<span style="color:#9ccc65">✅ 已领</span>${reward ? ` <span style="color:#9ccc65;font-weight:700">${escapeHtml(reward)}</span>` : ''}`
+        : (pmrSpinCooling() ? '<span style="color:#a89680">⏳ 冷却中</span>' : '<span style="color:#ffb266">⏳ 未领</span>');
+    return `<div>🎡 每日转盘：${spin}</div>`
+        + `${statusFootnoteHtml(st)}`;
+};
 const dirtybytesCellHtml = st => {
     const isClaimed = st.status === 'claimed' || st.status === 'already';
     const detail = st.message ? escapeHtml(st.message) : '';
@@ -12141,6 +12430,7 @@ const CELL_RENDERERS = {
     'mese-vilag.net': meseCellHtml,
     'bigcore.eu': bigcoreCellHtml,
     'punck-tracker.net': punckCellHtml,
+    [BL_HOST]: blCellHtml,
     'torrentmasters.pro': tmCellHtml,
     'infinityhd.net': ihdReelCellHtml,
     'majomparade.eu': majomCellHtml,
@@ -12157,6 +12447,7 @@ const CELL_RENDERERS = {
     'torrent.desi': tdsCellHtml,
     'midnightscene.cc': mseCellHtml,
     'docspedia.world': dpCellHtml,
+    [PMR_HOST]: pmrCellHtml,
     'dirtybytes.net': dirtybytesCellHtml,
     'yu-scene.net': yusceneCellHtml,
     'filelist.io': filelistCellHtml,
@@ -12169,7 +12460,7 @@ const CELL_RENDERERS = {
 // 以下站点操作列都是同一句「🎄 圣诞日历 + 重试」，合并为一个集合判断，避免逐站复制分支。
 const ADVENT_ACTION_HOSTS = new Set([
     CJ_HOST, HT_HOST, DB_HOST, 'aftershock.hu', FIP_HOST, TL_HOST, HB_HOST, C411_HOST,
-    HAPPY_HOST, MESE_HOST, BIGCORE_HOST, PUNCK_HOST, TM_HOST, BB_HOST, MAJOM_HOST, GF_HOST, ALA_HOST, BHO_HOST, DU_HOST,
+    HAPPY_HOST, MESE_HOST, BIGCORE_HOST, PUNCK_HOST, BL_HOST, TM_HOST, BB_HOST, MAJOM_HOST, GF_HOST, ALA_HOST, BHO_HOST, DU_HOST,
 ]);
 
 function actionHtmlFor(host, st, isPromoted) {
@@ -12220,6 +12511,8 @@ function actionHtmlFor(host, st, isPromoted) {
             + ` · <a href="#" data-retry="${host}">重试</a>`;
     } else if (host === DP_HOST) {
         html = `<a href="${buildClaimUrl(host)}" target="_blank">🎡 每日转盘（仅免费）</a> · <a href="#" data-retry="${host}">重试</a>`;
+    } else if (host === PMR_HOST) {
+        html = `<a href="${buildClaimUrl(host)}" target="_blank">🎡 每日转盘</a> · <a href="#" data-retry="${host}">重试</a>`;
     } else if (host === BP_HOST) {
         html = `<a href="${buildClaimUrl(host)}" target="_blank">📅 每日签到</a> · <a href="#" data-retry="${host}">重试</a>`;
     } else if (host === 'dirtybytes.net') {
@@ -12845,6 +13138,7 @@ async function main() {
             [MESE_HOST]: claimOnMeseAdvent,
             [BIGCORE_HOST]: claimOnBigcoreAdvent,
             [PUNCK_HOST]: claimOnPunckAdvent,
+            [BL_HOST]: claimOnBlAdvent,
             [TM_HOST]: claimOnTmAdvent,
             [BB_HOST]: claimOnBbAdvent,
         };
@@ -12966,6 +13260,13 @@ async function main() {
     // docspedia.world 用户手动打开 /wheel.php（无 hash）也直接转免费 spin；不碰付费按钮。
     if (HOST === DP_HOST && location.pathname === DP_SPIN_PATH) {
         setSiteStatus(HOST, await claimOnDocspediaSpin());
+        renderDashboard();
+        registerPanelEntry();
+        return;
+    }
+    // trackerpmr.com 用户手动打开 /wheel.php（无 hash）直接转，won.t=again 时用累积机会继续；服务端保证重复打开不会二次旋转。
+    if (HOST === PMR_HOST && location.pathname === PMR_SPIN_PATH) {
+        setSiteStatus(HOST, await claimOnPmrWheel());
         renderDashboard();
         registerPanelEntry();
         return;

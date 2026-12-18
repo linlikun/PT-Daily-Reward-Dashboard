@@ -79,5 +79,7 @@
   "gemini-tracker.org":      { "handler": "unit3d" },
   "dasunerwartete.biz":      { "handler": "duadvent", "rewardPath": "/weih.php" },
   "torrentleech.cc":         { "handler": "tlgift", "rewardPath": "/profile/linlikun/gifts" },
-  "herobit.info":            { "handler": "hbadvent", "rewardPath": "/advent.php" }
+  "herobit.info":            { "handler": "hbadvent", "rewardPath": "/advent.php" },
+  "beload.org":              { "handler": "bladvent", "rewardPath": "/adventinaptar.php" },
+  "trackerpmr.com":          { "handler": "pmrwheel", "rewardPath": "/wheel.php" }
 }

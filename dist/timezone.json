@@ -57,5 +57,7 @@
   "diablotorrent.net":            "UTC",
   "dasunerwartete.biz":          "Europe/Berlin",
   "torrentleech.cc":              "UTC",
-  "herobit.info":                 "Europe/Budapest"
+  "herobit.info":                 "Europe/Budapest",
+  "beload.org":                   "Europe/Budapest",
+  "trackerpmr.com":               "Asia/Dubai"
 }

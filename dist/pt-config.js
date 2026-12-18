@@ -53,10 +53,14 @@ var PT_CONFIG = (function () {
         // docspedia.world /wheel.php 是独立免费转盘（multipart POST mode=free），
         // 站点另有「Spin for 200 points」付费转盘，绝不发送 mode=paid 或点击该按钮。
         'docspedia.world': { handler: 'docspediawheel', rewardPath: '/wheel.php' },
-        // mese-vilag.net / bigcore.eu / punck-tracker.net 圣诞日历：同一套 /adventinaptar.php POST，无 CSRF；按 Europe/Budapest 当天日期领取。
+        // trackerpmr.com /wheel.php 每日转盘：multipart POST a=spin&wh_t（token 来自 #wh-data），
+        // won.t=again 表示累积免费机会可继续转；网站时区固定 UTC+4，与用户本地时差 4h。
+        'trackerpmr.com': { handler: 'pmrwheel', rewardPath: '/wheel.php' },
+        // mese-vilag.net / bigcore.eu / punck-tracker.net / beload.org 圣诞日历：同一套 /adventinaptar.php POST，无 CSRF；按 Europe/Budapest 当天日期领取。
         'mese-vilag.net': { handler: 'meseadvent', rewardPath: '/adventinaptar.php' },
         'bigcore.eu': { handler: 'bigcoreadvent', rewardPath: '/adventinaptar.php' },
         'punck-tracker.net': { handler: 'punckadvent', rewardPath: '/adventinaptar.php' },
+        'beload.org': { handler: 'bladvent', rewardPath: '/adventinaptar.php' },
         // 2026-12-12：torrentmasters.org 关停（/advent/ 实测 HTTP 503），圣诞日历迁至 torrentmasters.pro。
         // 同一套匈牙利日历脚本，入口 /advent/（kat=yes&day=N，无 CSRF）；旧域名不再出现在活跃表。
         'torrentmasters.pro': { handler: 'tmadvent', rewardPath: '/advent/' },
@@ -125,6 +129,7 @@ var PT_CONFIG = (function () {
         'mese-vilag.net': 'Europe/Budapest',
         'bigcore.eu': 'Europe/Budapest',
         'punck-tracker.net': 'Europe/Budapest',
+        'beload.org': 'Europe/Budapest',
         'torrentmasters.pro': 'Europe/Budapest',
         'infinityhd.net': 'UTC',
         // v3x.club 降临节日历页明确按巴黎时间 12/1–24 开格，expected 用当天巴黎日期。
@@ -136,6 +141,9 @@ var PT_CONFIG = (function () {
         'generation-free.org': 'Europe/Paris',
         // 站点未明示时区；实际重置时间以页面「Spins reset in Xh Ym」为准（写入 DP_SPIN_NEXT_KEY）。
         'docspedia.world': 'UTC',
+        // trackerpmr.com 转盘页 datetime 为 +04:00（now=10:35:59 对 UTC 06:35:59），网站固定 UTC+4；
+        // 日界按网站午夜（state.next 为绝对时间戳），幂等以 state.next 为准，不用本地时区。
+        'trackerpmr.com': 'Asia/Dubai',
         'c411.org': 'Europe/Paris',
         // 页面页脚明确：One gift per day · Resets at 00:00 UTC
         'happyfappy.net': 'UTC',
