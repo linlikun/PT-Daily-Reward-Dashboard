@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.33
+// @version      11.0.34
 // @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板；借鉴 PT-depiler 架构加入统一响应诊断（CF/登录契约/HTTP 码/SSL 不兼容）和 UI 诊断码；新增每日首次打开自动执行「重置今日→扫描全部→串行领取」流水线；🎁 悬浮球可拖动并记住位置
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
@@ -80,8 +80,7 @@
 // @match        https://f1carreras.xyz/*
 // @match        https://filelist.io/*
 // @match        https://v3x.club/*
-// @match        https://bithorlo.site/*
-// @match        https://zcore.hu/*
+// @match        https://bithorlo.hu/*
 // @match        https://fileiplay.org/*
 // @match        https://shadow.vip3ra.org/*
 // @match        https://aftershock.hu/*
@@ -100,11 +99,11 @@
 // @match        https://trackerpmr.com/*
 // @match        https://www.trackerpmr.com/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.33
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.33
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.33
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.33
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.33
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.34
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.34
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.34
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.34
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.34
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -116,8 +115,8 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.33
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-config.js?v=11.0.33
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.34
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-config.js?v=11.0.34
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -589,7 +588,7 @@ const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       OTW_EVENT_LAST_DATE_KEY   = 'pt_otw_event_last_date',
       OTW_EVENT_LAST_REWARD_KEY = 'pt_otw_event_last_reward',
       OTW_EVENT_ATTEMPT_KEY     = 'pt_otw_event_last_attempt',
-      // bithorlo.site 圣诞日历（首页 #bho-advent → POST /api/bho-winter.php）
+      // bithorlo.hu 圣诞日历（/advent/ → POST /advent/do；原 bithorlo.site / zcore.hu 两站合并后新域）
       BHO_ADVENT_LAST_DATE_KEY   = 'pt_bho_advent_last_date',
       BHO_ADVENT_LAST_REWARD_KEY = 'pt_bho_advent_last_reward',
       BHO_ADVENT_ATTEMPT_KEY     = 'pt_bho_advent_last_attempt',
@@ -1473,16 +1472,19 @@ function migrateTorrentMastersDomain() {
     GM_setValue(flag, true);
 }
 
-/** bithorlo.site 域名迁移到 zcore.hu（2026-12-14）：旧域会 301 到新域，只清旧域按 host 的状态 */
+/** bithorlo 域名二迁：zcore.hu（更早为 bithorlo.site）→ bithorlo.hu（2026-12-19 两站合并）。
+ *  清旧域按 host 的状态；pt_bho_advent_* 领取键与域名无关，保留复用。 */
 function migrateBhoDomain() {
-    const flag = 'pt_migrate_bho_zcore_v1';
+    const flag = 'pt_migrate_bho_hu_v1';
     if (GM_getValue(flag, false) === true) return;
-    GM_deleteValue(keyFor(BHO_OLD_HOST));
-    GM_deleteValue(FAILURE_KEY_PREFIX + BHO_OLD_HOST);
-    GM_deleteValue(EVENT_PATH_CACHE_PREFIX + BHO_OLD_HOST);
-    clearPendingEvents(BHO_OLD_HOST);
-    removeFromDemoted(BHO_OLD_HOST);
-    log(`[Migrate] ${BHO_OLD_HOST} 已迁移到 ${BHO_HOST}，清理旧域名状态`);
+    [BHO_OLD_HOST, 'zcore.hu'].forEach(oldHost => {
+        GM_deleteValue(keyFor(oldHost));
+        GM_deleteValue(FAILURE_KEY_PREFIX + oldHost);
+        GM_deleteValue(EVENT_PATH_CACHE_PREFIX + oldHost);
+        clearPendingEvents(oldHost);
+        removeFromDemoted(oldHost);
+        log(`[Migrate] ${oldHost} 已迁移到 ${BHO_HOST}，清理旧域名状态`);
+    });
     GM_setValue(flag, true);
 }
 
@@ -6122,92 +6124,60 @@ async function ugGiftClaim(host = HOST) {
 const ugGiftProbe = host => ugGiftClaim(host);
 const claimOnUgGiftForm = guardLogin(() => ugGiftClaim(HOST));
 
-// ---- bithorlo.site 圣诞日历（首页 #bho-advent → POST /api/bho-winter.php）----
-// 真实 DOM（用户提供）：
-//   每个门是一个 <form method="post" action="/api/bho-winter.php">，含
-//   csrf / action=claim / day 三个隐藏域；当天格子按钮 class 为 "bho-door today"
-//   且文案 "Nyisd ki!"（打开我）；未到日期的格子 disabled 且显示 "December N."；
-//   已领取的格子 class 为 "bho-door opened" 且 <small> 里是奖励（如 250 BP）。
-// 计数在头部 "0/24 nyitott ablak"，历史在 "Korábbi nyitások (N)" 里。
-// 当天门与已领状态全部由服务端渲染，因此以页面状态为准，不按本地日期推算。
-const BHO_HOST = 'zcore.hu';
-const BHO_OLD_HOST = 'bithorlo.site';
-const BHO_ADVENT_PATH = '/api/bho-winter.php';
-const BHO_PAGE_PATH = '/index/';
+// ---- bithorlo.hu 圣诞日历（/advent/ → POST /advent/do）----
+// 2026-12-19：bithorlo.site 与 zcore.hu 两站合并，域名改为 bithorlo.hu，协议整体重写
+//   （旧 #bho-advent → POST /api/bho-winter.php 协议已废弃，相关旧代码全部移除）。
+// 真实 DOM（用户提供，2026-12-19 领取前后网页）：
+//   GET /advent/：div.advent-calendar 里 24 个 <div class="box [opened]" id="clickday"
+//   data-id="N">N</div>，DOM 乱序；已开的门带 "opened" 类。
+//   已领奖励列表在 "Kinyitott napok (aktuális)" 卡片表格：
+//     <tr><td>December 19.</td><td>98 kreditpontot</td></tr>
+//   页面不渲染「今天可领」标记，当天日号按站点时区（Europe/Budapest）推算。
+// 领取 POST /advent/do（x-www-form-urlencoded，day=<日号>，XHR）：
+//   成功 {"success":true,"message":"A mai napon az adventi naptár 98 kreditpontot rejtett!"}
+//   失败 {"error":"Ezt a napot nem nyithatod ki!"}（未到当天/已开过 → 回读页面核实）
+const BHO_HOST = 'bithorlo.hu';
+const BHO_OLD_HOST = 'bithorlo.site'; // 更早的旧域，迁移清理用
+const BHO_PAGE_PATH = '/advent/';
+const BHO_DO_PATH = '/advent/do';
 const BHO_ADVENT_COOLDOWN = 30 * MIN;
 const bhoAdventToday = () => getSiteToday(BHO_HOST);
 const bhoAdventDone = () => dayDone(BHO_ADVENT_LAST_DATE_KEY, BHO_HOST, bhoAdventToday());
 const bhoAdventCooling = () => isCooling(BHO_ADVENT_ATTEMPT_KEY, BHO_ADVENT_COOLDOWN);
-// 页面写 December 1–24；开放期按欧洲中部时间判断，页面状态仍是最终依据。
+// 页面按 December 1–24 开放；开放期按欧洲中部时间判断，服务端 JSON 仍是最终依据。
 const bhoAdventInSeason = () => {
     const t = bhoAdventToday();
     const m = Number(t.slice(5, 7)), d = Number(t.slice(8, 10));
     return m === 12 && d >= 1 && d <= 24;
 };
-const bhoClean = el => (el && (el.textContent || el.innerText) || '').replace(/\s+/g, ' ').trim();
+const bhoStripTags = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
-// 解析日历 DOM：取 csrf、今天可领的格子、已开格子的奖励。
+// 解析日历页：门号 -> 是否已开（class 含 opened）、已领奖励表。
 function bhoParseCalendar(html) {
-    const found = /bho-advent|bho-winter/i.test(html);
-    if (!found) return { found: false };
-    const csrfM = html.match(/name=["']csrf["']\s+value=["']([^"']+)["']/i)
-        || html.match(/value=["']([^"']+)["']\s+name=["']csrf["']/i);
-    const csrf = csrfM ? csrfM[1] : '';
-    const todayDay = (typeof bhoAdventToday === 'function' ? Number(bhoAdventToday().slice(8, 10)) : 0) || 0;
-    // 已开格子：class 含 "opened"，其 <small> 是奖励文案。
+    const raw = String(html || '');
+    if (!/advent-calendar/i.test(raw)) return { found: false };
+    const opened = {};
+    const tagRe = /<div\b[^>]*>/gi;
+    let tm;
+    while ((tm = tagRe.exec(raw))) {
+        const tag = tm[0];
+        if (!/id=["']clickday["']/.test(tag)) continue;
+        const idM = tag.match(/data-id=["'](\d{1,2})["']/i);
+        if (!idM) continue;
+        const clsM = tag.match(/class=["']([^"']*)["']/i);
+        if (clsM && /\bopened\b/i.test(clsM[1])) opened[Number(idM[1])] = true;
+    }
+    // 「Kinyitott napok (aktuális)」表格：December N. -> 奖励文案。乱序不可能（按天列出），
+    // 仍取日号最大的一行，防历史行混入。
     let claimed = null;
-    const openedRe = /<button[^>]*class=["'][^"']*\bopened\b[^"']*["'][^>]*>([\s\S]*?)<\/button>/gi;
-    let om;
-    while ((om = openedRe.exec(html))) {
-        const inner = om[1];
-        const strongM = inner.match(/<strong[^>]*>([\s\S]*?)<\/strong>/i);
-        const smallM = inner.match(/<small[^>]*>([\s\S]*?)<\/small>/i);
-        const day = strongM ? Number(bhoClean({ textContent: strongM[1] })) : 0;
-        const reward = smallM ? bhoClean({ textContent: smallM[1] }) : '';
-        // 奖励文案形如 "250 BP"；非奖励时（未开的门显示 "December N."）不算已领。
-        // 真实页面的门在 DOM 中是乱序的（如 04,06,02,07,03,05），取日号最大的那扇
-        // 才是最近一天领取的，否则会把旧奖励当成今日奖励显示。
-        if (day && reward && !/^December\s/i.test(reward)) {
-            // 页面门号乱序，优先取「今天」那扇；否则退回最大日号。
-            const better = !claimed
-                || (todayDay && day === todayDay && claimed.day !== todayDay)
-                || (!todayDay && day > claimed.day)
-                || (!!todayDay && claimed.day !== todayDay && day > claimed.day);
-            if (better) claimed = { day, reward, form: null };
-        }
+    const rowRe = /<td>\s*December\s*(\d{1,2})\.\s*<\/td>\s*<td>([\s\S]*?)<\/td>/gi;
+    let rm;
+    while ((rm = rowRe.exec(raw))) {
+        const day = Number(rm[1]);
+        const reward = bhoStripTags(rm[2]);
+        if (day && reward && (!claimed || day > claimed.day)) claimed = { day, reward };
     }
-    // 2026-12-12 新 DOM：领取后 <details> 打开并出现 <p class="bho-notice">Ajándékod: 3000 BP</p>。
-    // 这条服务端回执比门内 <small> 更可靠，优先采信。
-    const noticeM = html.match(/class=["']bho-notice["'][^>]*>([\s\S]*?)<\/p>/i);
-    const notice = noticeM ? bhoClean({ textContent: noticeM[1] }) : '';
-    const noticeReward = notice.match(/Ajándékod\s*:\s*(.+)/i);
-    if (noticeReward && noticeReward[1].trim()) {
-        claimed = { day: claimed ? claimed.day : todayDay, reward: noticeReward[1].trim(), form: null };
-    }
-    // 今天可领的格子：class 含 "today" 且未 disabled（或文案为 "Nyisd ki!"）。
-    let target = null;
-    const todayRe = /<form[^>]*action=["']([^"']+)["'][^>]*>([\s\S]*?)<\/form>/gi;
-    let fm;
-    while ((fm = todayRe.exec(html))) {
-        const action = fm[1];
-        const body = fm[2];
-        const dayM = body.match(/name=["']day["']\s+value=["']?(\d{1,2})["']?/i);
-        if (!dayM) continue;
-        const btnM = body.match(/<button[^>]*class=["']([^"']*)["'][^>]*>([\s\S]*?)<\/button>/i);
-        if (!btnM) continue;
-        const cls = btnM[1] || '';
-        const disabled = /disabled/i.test(btnM[0].slice(0, btnM[0].indexOf('>')));
-        const openNow = /Nyisd\s*ki!/i.test(btnM[2] || '');
-        if ((!/\btoday\b/.test(cls) && !openNow) || disabled || /\bopened\b/.test(cls)) continue;
-        const formCsrfM = body.match(/name=["']csrf["']\s+value=["']([^"']+)["']/i)
-            || body.match(/value=["']([^"']+)["']\s+name=["']csrf["']/i);
-        target = { day: Number(dayM[1]), action, csrf: formCsrfM ? formCsrfM[1] : csrf, body };
-        break;
-    }
-    // 头部计数 "N/24 nyitott ablak" → 已开数量，用于判断是否已领。
-    const countM = html.match(/(\d+)\s*\/\s*24\s*nyitott/i);
-    const openedCount = countM ? Number(countM[1]) : 0;
-    return { found: true, csrf, target, claimed, openedCount };
+    return { found: true, opened, claimed };
 }
 
 async function bhoReadCalendar() {
@@ -6223,43 +6193,35 @@ async function bhoReadCalendar() {
     if (!res.ok) return { error: `页面读取失败 (HTTP ${res.status})` };
     const html = await res.text();
     const parsed = bhoParseCalendar(html);
-    // 2026-12-12：已登录的 bithorlo 首页仍可能渲染登录弹窗（含 password/username 输入框），
-    // 通用 looksLikeLoginHtml 会把它误判成未登录，用户明明登录了却被塞进「未登录站点」清单。
-    // 日历 DOM（bho-advent / bho-winter）存在即证明会话有效，优先采信日历状态。
     if (parsed.found) return parsed;
     if (looksLikeLoginHtml(html)) return { auth: true };
     return parsed;
 }
 
-/** POST 被站点以「未登录」形式拒绝：401/403 或跳登录页 */
-const bhoPostRejected = res => !res || loginRedirected(res) || res.status === 401 || res.status === 403;
+// 从成功 message 提取奖励文案：去掉固定前后缀，保留「98 kreditpontot」等主体。
+function bhoRewardFromMessage(msg) {
+    const text = String(msg || '').trim();
+    if (!text) return '';
+    const stripped = text
+        .replace(/^A\s*mai\s*napon\s*az\s*adventi\s*naptár\s*/i, '')
+        .replace(/\s*rejtett!?$/i, '')
+        .trim();
+    return stripped || text;
+}
 
-async function bhoSubmitClaim(page) {
-    const raw = page.target.action || BHO_ADVENT_PATH;
-    // action 可能是站内相对路径或绝对 URL，统一解析成同源地址再提交。
-    let url;
-    try { url = new URL(raw, `https://${BHO_HOST}/`).toString(); }
-    catch (e) { url = `https://${BHO_HOST}${BHO_ADVENT_PATH}`; }
-    // 2026-12-14：域名迁至 zcore.hu，旧域会 301 过来；表单 action 新旧域都放行，其余一律回落到本站路径。
-    let actionOk = false;
-    try { const h = new URL(url).hostname; actionOk = (h === BHO_HOST || h === BHO_OLD_HOST); } catch (e) {}
-    if (!actionOk) url = `https://${BHO_HOST}${BHO_ADVENT_PATH}`;
-    const body = new URLSearchParams({
-        csrf: page.target.csrf,
-        action: 'claim',
-        day: String(page.target.day),
-    }).toString();
-    return robustFetch(url, {
+async function bhoSubmitClaim(day) {
+    return robustFetch(`https://${BHO_HOST}${BHO_DO_PATH}`, {
         method: 'POST', credentials: 'include',
         headers: {
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept': 'application/json, text/javascript, */*; q=0.01',
             'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest',
             'Origin': `https://${BHO_HOST}`,
             'Referer': `https://${BHO_HOST}${BHO_PAGE_PATH}`,
         },
-        data: body,
+        data: new URLSearchParams({ day: String(day) }).toString(),
         timeout: 15000,
-    }, 0, 2);
+    }, 0, 1);
 }
 
 async function bhoAdventClaim() {
@@ -6274,22 +6236,24 @@ async function bhoAdventClaim() {
             const reward = GM_getValue(BHO_ADVENT_LAST_REWARD_KEY, '');
             return { status: 'already', message: `圣诞日历：今日已领${reward ? `（${reward}）` : ''}` };
         }
-        // 冷却只用于阻止重复 POST，不能代替服务端状态核实。
-        // 用户可能已在网页上手动点开当天的门，或此前 POST 成功但本地日期键未写入
-        // （如回读失败）；此时必须读一次只读页面，确认当天门已开启后补写日期键，
-        // 否则面板会一直停在「冷却中 / 跳过」，与站点实际已领状态相反。
+        // 冷却只用于阻止重复 POST，不能代替服务端状态核实：
+        // 用户可能已在网页上手动点开当天的门，回读一次页面补写日期键。
         try {
             const verify = await bhoReadCalendar();
             if (verify.auth) return authResult('会话已过期，需要重新登录');
-            if (verify.found && !verify.target && verify.claimed && verify.openedCount > 0) {
+            const day = Number(bhoAdventToday().slice(8, 10));
+            if (verify.found && verify.opened && verify.opened[day]) {
+                const reward = (verify.claimed && verify.claimed.day === day) ? verify.claimed.reward : '';
                 markDayDone(BHO_ADVENT_LAST_DATE_KEY, BHO_HOST, bhoAdventToday());
-                GM_setValue(BHO_ADVENT_LAST_REWARD_KEY, verify.claimed.reward);
-                return { status: 'already', message: `圣诞日历：今日已领（${verify.claimed.reward}）` };
+                if (reward) GM_setValue(BHO_ADVENT_LAST_REWARD_KEY, reward);
+                return { status: 'already', message: `圣诞日历：今日已领${reward ? `（${reward}）` : ''}` };
             }
         } catch (e) { /* 读页面失败时仍按冷却跳过，不打扰用户 */ }
         return { status: 'skip', message: '圣诞日历：刚尝试过，暂不重试（当日快速重试次数用尽后需等待）' };
     }
 
+    const today = bhoAdventToday();
+    const day = Number(today.slice(8, 10));
     let page;
     try { page = await bhoReadCalendar(); }
     catch (e) { return { status: 'failed', message: `日历页读取异常：${e.message || e}` }; }
@@ -6297,67 +6261,50 @@ async function bhoAdventClaim() {
     if (page.maintenance) return { status: 'maintenance', message: `站点错误 (HTTP ${page.status})` };
     if (page.error) return { status: 'failed', message: page.error };
     if (!page.found) return { status: 'notopen', message: '未找到圣诞日历（页面结构可能已变化）' };
-    // 没有 today 格子：若计数 > 0 说明今天已开过（服务端不再渲染 today）。
-    if (!page.target) {
-        if (page.claimed && page.openedCount > 0) {
-            markDayDone(BHO_ADVENT_LAST_DATE_KEY, BHO_HOST, bhoAdventToday());
-            GM_setValue(BHO_ADVENT_LAST_REWARD_KEY, page.claimed.reward);
-            return { status: 'already', message: `圣诞日历：今日已领（${page.claimed.reward}）` };
-        }
-        return { status: 'notopen', message: '今日礼物未开放或已过期' };
+    // 当天的门已 opened：服务端记录为准，补写日期键。
+    if (page.opened && page.opened[day]) {
+        const reward = (page.claimed && page.claimed.day === day) ? page.claimed.reward : '';
+        markDayDone(BHO_ADVENT_LAST_DATE_KEY, BHO_HOST, today);
+        if (reward) GM_setValue(BHO_ADVENT_LAST_REWARD_KEY, reward);
+        return { status: 'already', message: `圣诞日历：今日已领${reward ? `（${reward}）` : ''}` };
     }
-    if (!page.target.csrf) return { status: 'failed', message: '当天礼物表单缺少 csrf' };
 
     bumpRetryFail(BHO_ADVENT_ATTEMPT_KEY);
     try {
-        log(`[BHO] ${BHO_HOST} POST ${BHO_ADVENT_PATH} · action=claim&day=${page.target.day}`);
-        let res = await bhoSubmitClaim(page);
-        // 2026-12-12：POST 前刚成功读到带 csrf 的日历，说明会话有效。此时若 POST 被 401/403
-        // 或跳登录页拒绝，多半是 csrf 被站点并发请求刷新/反爬，不是真的掉登录。
-        // 先重读日历换新 csrf 重试一次；仍失败也只报 failed，不污染「未登录站点」筛选清单。
-        if (bhoPostRejected(res)) {
-            log(`[BHO] POST 被拒（HTTP ${res ? res.status : 'no-res'}），重读日历换新 csrf 重试一次`);
-            let fresh = null;
-            try { fresh = await bhoReadCalendar(); } catch (e) {}
-            if (fresh && fresh.found && fresh.target && fresh.target.csrf) {
-                page = fresh;
-                res = await bhoSubmitClaim(page);
-            }
-            if (bhoPostRejected(res)) {
-                return { status: 'failed', message: `圣诞日历：提交被拒（HTTP ${res ? res.status : 'no-res'}），会话可能仍有效，稍后重试` };
-            }
+        log(`[BHO] ${BHO_HOST} POST ${BHO_DO_PATH} · day=${day}`);
+        const res = await bhoSubmitClaim(day);
+        if (loginRedirected(res) || res.status === 401 || res.status === 403) {
+            // 提交前刚成功读到日历（会话有效），被拒多半是风控/并发刷新，不报 auth。
+            return { status: 'failed', message: `圣诞日历：提交被拒（HTTP ${res ? res.status : 'no-res'}），会话可能仍有效，稍后重试` };
         }
         if (res.status >= 500) return { status: 'maintenance', message: `服务器错误 (HTTP ${res.status})` };
         if (!res.ok) return { status: 'failed', message: `领取失败 (HTTP ${res.status})` };
 
-        // 回执可能是 JSON 或重定向回首页；两种都要能拿到状态，回读页面确认。
-        let after = null;
         const raw = (await res.text()).trim();
+        let json = null;
         if (raw && raw.startsWith('{')) {
-            try { after = bhoParseCalendar(raw); } catch (e) { after = null; }
+            try { json = JSON.parse(raw); } catch (e) { json = null; }
         }
-        if (!after || !after.found) {
-            const verify = await bhoReadCalendar();
-            if (verify.auth) {
-                // 提交前已读到带 csrf 的日历（会话有效），提交后回读被判 auth 属于误判，
-                // 不能把已登录站点塞进「未登录站点」清单；按「未确认」交给下一轮复查。
-                log('[BHO] 领取后回读疑似登录页，按「未确认」处理，不报 auth');
-                return { status: 'failed', message: '圣诞日历：提交后回读未确认，请稍后复查' };
-            }
-            if (verify.maintenance) return { status: 'maintenance', message: `站点错误 (HTTP ${verify.status})` };
-            if (!verify.error && verify.found) after = verify;
-        }
-        // 领取后当天格子会变成 opened（<small> 显示奖励）。
-        if (after && after.claimed) {
-            markDayDone(BHO_ADVENT_LAST_DATE_KEY, BHO_HOST, bhoAdventToday());
-            GM_setValue(BHO_ADVENT_LAST_REWARD_KEY, after.claimed.reward);
+        if (json && json.success === true) {
+            const reward = bhoRewardFromMessage(json.message);
+            markDayDone(BHO_ADVENT_LAST_DATE_KEY, BHO_HOST, today);
+            if (reward) GM_setValue(BHO_ADVENT_LAST_REWARD_KEY, reward);
             bumpRetryFail(BHO_ADVENT_ATTEMPT_KEY);
-            return { status: 'claimed', message: `圣诞日历：已领取 ${after.claimed.reward}` };
+            return { status: 'claimed', message: `圣诞日历：已领取 ${reward || `第 ${day} 扇门`}` };
         }
-        if (after && after.target) {
-            // 仍是 today 且未开：提交没生效。
-            return { status: 'failed', message: '提交后当天礼物仍可领取，未确认成功' };
+        // {"error":"Ezt a napot nem nyithatod ki!"}：可能已在网页手动开过，或未到当天。
+        // 回读页面核实：当天门已 opened → already；否则如实回报。
+        let verify = null;
+        try { verify = await bhoReadCalendar(); } catch (e) {}
+        if (verify && verify.found && verify.opened && verify.opened[day]) {
+            const reward = (verify.claimed && verify.claimed.day === day) ? verify.claimed.reward : '';
+            markDayDone(BHO_ADVENT_LAST_DATE_KEY, BHO_HOST, today);
+            if (reward) GM_setValue(BHO_ADVENT_LAST_REWARD_KEY, reward);
+            return { status: 'already', message: `圣诞日历：今日已领${reward ? `（${reward}）` : ''}` };
         }
+        const errMsg = json && json.error ? String(json.error) : '';
+        if (errMsg) return { status: 'notopen', message: `圣诞日历：站点拒绝打开（${errMsg}），今日门未开放` };
+        if (verify && verify.auth) return { status: 'failed', message: '圣诞日历：提交后回读未确认，请稍后复查' };
         return { status: 'failed', message: '提交后未确认当天礼物已领取' };
     } catch (e) {
         return { status: 'failed', message: `异常：${e.message || e}` };
@@ -8741,7 +8688,7 @@ const SITE_PROBES = {
     // luminarr.me / homiehelpdesk.net 的 /giveaways/N 节日日历：探针即提交原生表单，不开 tab。
     'luminarr.me': () => ugGiftProbe('luminarr.me'),
     'homiehelpdesk.net': () => ugGiftProbe('homiehelpdesk.net'),
-    // zcore.hu（原 bithorlo.site）圣诞日历：首页 #bho-advent 表单 POST，探针即领取，不开 tab。
+    // bithorlo.hu（原 bithorlo.site / zcore.hu）圣诞日历：POST /advent/do 探针即领取，不开 tab。
     [BHO_HOST]: bhoAdventProbe,
     // fileiplay.org 圣诞日历：探针即领取，POST /advent/christmas-2026/claim（JSON body {"day":N}），不开 tab。
     'fileiplay.org': fipAdventProbe,
@@ -13175,8 +13122,8 @@ async function main() {
         registerPanelEntry();
         return;
     }
-    // bithorlo.site 圣诞日历在首页 #bho-advent；用户手动打开站点首页（无 hash）也直接领取。
-    if (HOST === BHO_HOST && (location.pathname === BHO_PAGE_PATH || location.pathname === '/')) {
+    // bithorlo.hu 圣诞日历：手动打开 /advent/ 或站点首页（无 hash）也直接领取。
+    if (HOST === BHO_HOST && ['/', '/index/', BHO_PAGE_PATH].includes(location.pathname)) {
         setSiteStatus(HOST, await claimOnBhoAdvent());
         renderDashboard();
         registerPanelEntry();

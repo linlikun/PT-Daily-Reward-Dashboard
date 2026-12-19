@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.33-blue)
+![version](https://img.shields.io/badge/version-11.0.34-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -146,7 +146,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 3dvault.org · capybarabr.com · darkpeers.org · dreadvault.org · eiga.moi · emu-warez.com · f1carreras.xyz · gemini-tracker.org · hd-united.vn · hellenic-hd.cc · immortuos.life · itatorrents.xyz · jme-reunit3d.de · lat-team.com · malayabits.cc · midnightscene.cc · nirvana.li · nordicq.org · onlyencodes.cc · podzemlje.net · portugas.org · rastastugan.org · reelflix.cc · retro-movies.club · samaritano.cc · seedpool.org · sextorrent.myds.me · shareisland.org · skipthecommercials.xyz · thorhub.eu · torrent.desi · torrenteros.org · torrentland.li · tracker.milnueve.cc · tracker.teamflix.cc · turkseed.com · upload.cx · upscalevault.com · znth.cx
 
 **独立玩法（43）**
-0dayfiles.net · aftershock.hu · alabala.net · beload.org · bigcore.eu · bitbazis.net · bitporn.eu · c411.org · clearjav.com · czteam.me · dasunerwartete.biz · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · herobit.info · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retrotoon.world · seedcore.net · shadow.vip3ra.org · torrentleech.cc · torrentmasters.pro · trackerpmr.com · tracker.vietmediaf.store · v3x.club · yu-scene.net · zcore.hu
+0dayfiles.net · aftershock.hu · alabala.net · beload.org · bigcore.eu · bitbazis.net · bitporn.eu · c411.org · clearjav.com · czteam.me · dasunerwartete.biz · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · herobit.info · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retrotoon.world · seedcore.net · shadow.vip3ra.org · torrentleech.cc · torrentmasters.pro · trackerpmr.com · tracker.vietmediaf.store · v3x.club · yu-scene.net · bithorlo.hu
 
 </details>
 
@@ -252,6 +252,13 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.34
+`bithorlo` 系站点第三次域名迁移适配（bithorlo.site → zcore.hu → **bithorlo.hu**），旧协议整段重写。站点数 82、处理器 42 类不变（域名合并，非新增站）。
+
+- 旧适配整体移除：`bithorlo.site` / `zcore.hu` 的首页 `#bho-advent` 表单 + `POST /api/bho-winter.php`（csrf/action=claim/day）协议、csrf 换新重试等辅助逻辑全部删除；`@match` 收敛为仅 `https://bithorlo.hu/*`；`dist/sites.json` / `timezone.json` / `pt-config.js` 旧域条目删除，一次性迁移清理两个旧域的本地状态（领取键 `pt_bho_advent_*` 与域名无关，保留复用）
+- 新协议按真实抓包重写：日历页 `GET /advent/` 解析 `div.box#clickday[data-id=N]` 乱序门（已开带 `opened` 类），奖励取自「Kinyitott napok (aktuális)」表格（历史多行取日号最大）；领取 `POST /advent/do`（`day=N`，XHR 头）；成功 JSON `message`（如「98 kreditpontot rejtett!」）提取奖励写入面板；失败 `{"error":...}` 时回读页面核实——当天门已 opened 判「已领」补写日期键，否则如实报错，重复点击/刷新不会二次领取
+- 当天日号按站点时区 Europe/Budapest 推算，与站点服务端状态互为校验
 
 ### 11.0.33
 12/18 本地攒批的 3 项改动压缩为一个版本统一发版。站点数 82、处理器 42 类不变（新增 2 站已在上一日志段计入）。按主题归并：

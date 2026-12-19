@@ -41,7 +41,7 @@
   "immortuos.life":          { "handler": "unit3d" },
   "luminarr.me":             { "handler": "ugiftform", "rewardPath": "/giveaways/3" },
   "homiehelpdesk.net":       { "handler": "ugiftform", "rewardPath": "/giveaways/8" },
-  "zcore.hu":                 { "handler": "bhowedvent", "rewardPath": "/index/" },
+  "bithorlo.hu":              { "handler": "bhowedvent", "rewardPath": "/advent/" },
   "fileiplay.org":            { "handler": "fipadvent", "rewardPath": "/advent/christmas-2026" },
   "upscalevault.com":        { "handler": "unit3d" },
   "upload.cx":               { "handler": "unit3d" },
