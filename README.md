@@ -2,11 +2,11 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.34-blue)
+![version](https://img.shields.io/badge/version-11.0.35-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
-支持 **82 个站点**，覆盖 Unit3D 系活动页、以及二十余个有独立玩法的站点（转盘、签到、南瓜、抽奖、圣诞日历）。所有领取都在后台静默完成，不抢焦点、不打断你正在做的事。
+支持 **86 个站点**，覆盖 Unit3D 系活动页、以及二十余个有独立玩法的站点（转盘、签到、南瓜、抽奖、圣诞日历）。所有领取都在后台静默完成，不抢焦点、不打断你正在做的事。
 
 ---
 
@@ -92,7 +92,7 @@ Tampermonkey 菜单里还有几个排查用的开关：
 
 ## 支持的站点
 
-按处理器分为 42 类，共 82 个站点：
+按处理器分为 46 类，共 86 个站点：
 
 | 处理器 | 站点数 | 说明 |
 |---|---|---|
@@ -138,6 +138,10 @@ Tampermonkey 菜单里还有几个排查用的开关：
 | `cjadvent` | 1 | ClearJav 自制 31 天日历 |
 | `htadvent` | 1 | HunTorrent 24 天 door 日历 |
 | `hdtgift` | 1 | HDTurk 每日礼物盒 |
+| `ztadvent` | 1 | ZTracker 匈牙利圣诞日历（`/aven.php`，12/1–12/25，Europe/Budapest） |
+| `speedappdoors` | 1 | SpeedApp Christmas Week 礼物（JSON API doors，Bearer JWT 直领） |
+| `retroflixdoors` | 1 | RetroFlix Christmas Week 礼物（同 SpeedApp 协议，共用 doors 工厂） |
+| `seedfilegift` | 1 | SeedFile 每日礼物（htmx `POST /gift` + `_csrf`，24h 滚动窗口） |
 
 <details>
 <summary>展开完整站点列表</summary>
@@ -145,8 +149,8 @@ Tampermonkey 菜单里还有几个排查用的开关：
 **Unit3D 系（39）**
 3dvault.org · capybarabr.com · darkpeers.org · dreadvault.org · eiga.moi · emu-warez.com · f1carreras.xyz · gemini-tracker.org · hd-united.vn · hellenic-hd.cc · immortuos.life · itatorrents.xyz · jme-reunit3d.de · lat-team.com · malayabits.cc · midnightscene.cc · nirvana.li · nordicq.org · onlyencodes.cc · podzemlje.net · portugas.org · rastastugan.org · reelflix.cc · retro-movies.club · samaritano.cc · seedpool.org · sextorrent.myds.me · shareisland.org · skipthecommercials.xyz · thorhub.eu · torrent.desi · torrenteros.org · torrentland.li · tracker.milnueve.cc · tracker.teamflix.cc · turkseed.com · upload.cx · upscalevault.com · znth.cx
 
-**独立玩法（43）**
-0dayfiles.net · aftershock.hu · alabala.net · beload.org · bigcore.eu · bitbazis.net · bitporn.eu · c411.org · clearjav.com · czteam.me · dasunerwartete.biz · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · herobit.info · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retrotoon.world · seedcore.net · shadow.vip3ra.org · torrentleech.cc · torrentmasters.pro · trackerpmr.com · tracker.vietmediaf.store · v3x.club · yu-scene.net · bithorlo.hu
+**独立玩法（47）**
+0dayfiles.net · aftershock.hu · alabala.net · beload.org · bigcore.eu · bitbazis.net · bitporn.eu · c411.org · clearjav.com · czteam.me · dasunerwartete.biz · diablotorrent.net · digitalcore.club · dirtybytes.net · docspedia.world · fileiplay.org · filelist.io · generation-free.org · happyfappy.net · hdturk.club · herobit.info · homiehelpdesk.net · huntorrent.org · infinityhd.net · luminarr.me · majomparade.eu · mese-vilag.net · myfunzone.org · nordicbytes.org · oldtoons.world · peergarden.org · polishtorrent.top · punck-tracker.net · retroflix.net · retrotoon.world · seedcore.net · seedfile.io · shadow.vip3ra.org · speedapp.io · torrentleech.cc · torrentmasters.pro · trackerpmr.com · tracker.vietmediaf.store · v3x.club · yu-scene.net · ztracker.cc · bithorlo.hu
 
 </details>
 
@@ -252,6 +256,39 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.35
+12/22–12/23 本地攒批的 18 项改动压缩为一个版本统一发版。站点数 82 → **86**（新增 4 站），处理器 42 → **46 类**。按主题归并：
+
+**新增站点（4 项）**
+- `ztracker.cc` 匈牙利圣诞日历（`ztadvent`）：`GET /aven.php?act=<day>` 直领，活动季 12/1–12/25，Europe/Budapest 站点时区；按真实抓包识别「尚未激活 / 150 奖励积分 / 已领取」三态回执
+- `speedapp.io` Christmas Week 礼物（`speedappdoors`）：JSON API `GET/POST /api/events/christmas_week/doors`，Bearer JWT 直领，多门候选按「已领→可领→错过→未开」顺序判定
+- `retroflix.net` 同平台 Christmas Week（`retroflixdoors`）：与 speedapp 共用 `makeXmasWeekDoors` 工厂，协议一致、状态键隔离
+- `seedfile.io` 每日礼物（`seedfilegift`）：htmx `POST /gift`（`_csrf` + `HX-Request` 头），回执 `econ-gift-got` 提取奖励；24h 滚动窗口，活动季 12/20–1/15 跨年
+
+**域名维护（1 项）**
+- TorrentMasters 旧域 `torrentmasters.org` 已不可用，`@match` 移除，仅保留 `torrentmasters.pro`
+
+**事件探测 / 状态修复（5 项）**
+- `torrent.desi` `/events` 固定并行路径探测：修复 `/events/5`、`/events/6` 同日多活动漏探
+- 通用并行引擎 `probeEventPathsDynamic`（固定种子路径 + 列表页动态候选并行复核）推广到已适配站点；多域别名 `SITE_ALIASES` 纳入 `@match`，状态键统一按主域归并
+- 时区站跨日兜底 `siteTodayCandidates`：站点时差导致「今天」判错时同时接受 UTC+8 / UTC 两个日期，宁可多认不错判
+- 修复 6 个旧站点状态显示 `undefined`：`probeGenericSite` 的 `listResult` 解构 bug（`listIsDead` 判断与动态候选兜底一并修正）
+- 当日已领状态不再被 `inactive` / `empty` 探测结果覆盖（`setSiteStatus` 保护列表）
+
+**认证 / 直领修复（2 项）**
+- `postClaimToken` 直领补 `Origin` 头：修复 45 个站点批量 405、直领全挂
+- `speedapp.io` / `retroflix.net`「会话已过期」误报：JWT 只存 Vue 内存时改用页面同源 `fetch`（credentials include）复核，多 JWT 按 `exp` 降序取最新，首次 401 延迟 1.5s 二次复核
+
+**UNIT3D 转盘（4 项，nordicbytes.org / peergarden.org）**
+- 智能探测：连续 3 天未探测到转盘判「阶段性活动结束」，面板灰显且不再高频开 tab；每 12h 低频复核，API 又能领或页面重现组件立即恢复显示
+- 一键流水线「重置今日」不再清除当日已领凭证与活跃度追踪键（此前会失忆重领 → 服务端拒绝 → 空等 39s 撞 40s 超时）；API 明确「今日已用完」回执统一写当日已领凭证（`unit3dSpinUsedUp`），不再空转累计 miss
+- 领取等待预算收紧（token 8s、POST 8s、就绪 8s、结果 10s、日历 10s），日历附加任务看门狗对齐 45s，避免误报「领取礼物超时」
+- API 直领失败时输出状态码 + 回执摘要诊断日志；「今日已观测到活动」但凭证丢失时按已领收尾，不误判活动结束
+
+**面板 / 流水线（2 项）**
+- `seedfile.io` CSP `style-src 'self'` 导致面板样式全丢：改用 `adoptedStyleSheets` 注入 + `MutationObserver` 把行内 `style` 属性实时转换为 `el.style.cssText`
+- 一键流水线卡死修复：任务锁加 6 分钟 TTL 自动过期、锁冲突有界重试 3 次并弹窗提示，菜单新增「🔓 强制释放任务锁」
 
 ### 11.0.34
 `bithorlo` 系站点第三次域名迁移适配（bithorlo.site → zcore.hu → **bithorlo.hu**），旧协议整段重写。站点数 82、处理器 42 类不变（域名合并，非新增站）。

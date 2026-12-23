@@ -39,6 +39,15 @@ var PT_CONFIG = (function () {
         // aftershock.hu 圣诞日历：jsDelivr @main 的 sites.json 可能滞后数小时，
         // 这里本地兜底，保证新站点随主脚本立即可用（CDN 追上后配置一致，不会冲突）。
         'aftershock.hu': { handler: 'aftershockadvent', rewardPath: '/aven.php' },
+        // ztracker.cc 圣诞日历：/aven.php 当天门是 GET 链接 ?act=<日号>（无 POST 无 csrf），
+        // 专用 ztadvent 探针即领取；日号按页面 "A mai dátum" 校准。本地兜底防 CDN sites.json 滞后。
+        'ztracker.cc': { handler: 'ztadvent', rewardPath: '/aven.php' },
+        // speedapp.io Christmas week：JSON API 门牌，GET 读状态 / POST body {} 领取。
+        'speedapp.io': { handler: 'speedappdoors', rewardPath: '/api/events/christmas_week/doors' },
+        // retroflix.net 与 speedapp.io 同一套 API Platform 后端（christmas_week 门牌）。
+        'retroflix.net': { handler: 'retroflixdoors', rewardPath: '/api/events/christmas_week/doors' },
+        // seedfile.io Christmas gift：htmx 表单 POST _csrf 领取，活动季 12/20–1/15 跨年。
+        'seedfile.io': { handler: 'seedfilegift', rewardPath: '/gift' },
         // tracker.vietmediaf.store 的 /giveaways/2 是 Rigged Lucky Spin（独立 claims API），
         // 不再是普通 UNIT3D /giveaways 每日列表；CDN 的 sites.json 滞后时必须本地兜底。
         'tracker.vietmediaf.store': { handler: 'vmfspin', rewardPath: '/giveaways/2' },
@@ -121,6 +130,12 @@ var PT_CONFIG = (function () {
     // 时区同理：CDN 的 timezone.json 还没刷新时，按站点本地午夜判定当日门。
     const SITE_TIMEZONE_OVERRIDES = {
         'aftershock.hu': 'Europe/Budapest',
+        // ztracker.cc 匈牙利语站（Ztracker 源码系），日历按布达佩斯当天日期领取。
+        'ztracker.cc': 'Europe/Budapest',
+        // speedapp.io 罗马尼亚站（用户 profile timezone Europe/Bucharest），门日期按其时区。
+        'speedapp.io': 'Europe/Bucharest',
+        // retroflix.net 与 speedapp.io 同平台，门日期同样按布加勒斯特时区。
+        'retroflix.net': 'Europe/Bucharest',
         'nordicbytes.org': 'Europe/Oslo',
         'tracker.vietmediaf.store': 'Asia/Ho_Chi_Minh',
         'oldtoons.world': 'Europe/Berlin',
