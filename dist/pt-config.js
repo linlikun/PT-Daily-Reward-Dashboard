@@ -147,7 +147,7 @@ var PT_CONFIG = (function () {
         'beload.org': 'Europe/Budapest',
         'torrentmasters.pro': 'Europe/Budapest',
         'infinityhd.net': 'UTC',
-        // v3x.club 降临节日历页明确按巴黎时间 12/1–24 开格，expected 用当天巴黎日期。
+        // v3x.club 日历按巴黎时间开格：12/1–24 降临节、12/25–1/1 圣诞后日历，expected 用当天巴黎日期。
         'v3x.club': 'Europe/Paris',
         'majomparade.eu': 'Europe/Budapest',
         // midnightscene.cc Advent 页 data-event-countdown 的 datetime 为 2026-12-06T00:00:00+00:00 → 日界 UTC。
@@ -202,7 +202,10 @@ var PT_CONFIG = (function () {
     // 0dayfiles.net 2026-12-10 起 DNS 无法解析（连续多日），暂停 30 天避免每轮白等超时；
     // 到期后自动恢复常规探测，若届时 DNS 仍不通会再次被自动降级。
     const SITE_PAUSED = {
-        '0dayfiles.net': { until: Date.now() + 30 * 24 * 60 * 60 * 1000, reason: 'DNS 无法解析，站点故障（2026-12-10 起暂停 30 天）' },
+        // hard: true → 硬暂停：完全退出自动扫描与专属定时器（恢复需用户通知，手动单站重试不受影响）；
+        // 未标 hard 的站保留旧语义（低频自动探测以便发现恢复）。
+        '0dayfiles.net': { until: Date.now() + 90 * 24 * 60 * 60 * 1000, hard: true, reason: 'SSL 不兼容（ERR_SSL_VERSION_OR_CIPHER_MISMATCH），站点故障（2026-12-25 起硬暂停，恢复等用户通知）' },
+        'hd-united.vn': { until: Date.now() + 90 * 24 * 60 * 60 * 1000, hard: true, reason: '探测与领取持续超时（claim tab 无回写），站点故障（2026-12-25 起硬暂停，恢复等用户通知）' },
     };
 
     return { SITE_OVERRIDES, SITE_TIMEZONE_OVERRIDES, SITE_PAUSED };

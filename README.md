@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.35-blue)
+![version](https://img.shields.io/badge/version-11.0.36-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -256,6 +256,26 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.36
+12/24–12/26 本地攒批的 8 项改动压缩为一个版本统一发版。站点数 **86**、处理器 **46 类**不变。按主题归并：
+
+**新增任务（2 项）**
+- `filelist.io` 第 2 个礼物（`flgift`）：`GET /gift.php` 访问即领取，24h 滚动冷却（回执「You already claimed a gift in the last 24 hours!」判刚领），活动季 12/24–1/7（Europe/Bucharest）；与原转盘/日常任务并行双任务，面板单元格双行展示
+- `v3x.club` 圣诞后日历：降临节端点扩展 12/25–1/1，复用 `POST /api/advent/claim`，解析 `tokens` 与 `freeleechTokens`
+
+**年度活动季终休眠（2 项，新机制）**
+- 新增通用 `annualSeasonEnded(host, endMonth, endDay)`：按站点时区判定「本季已结束、明年 12 月再开」，季终 `skip` 不发请求、不计失败、不写 `notopen`；`giftCell` 新增 `ended` 选项，面板显示「🎄 本季已结束（明年 12 月再开）」，明年 12/1 自动恢复，无需改代码或重置状态
+- `huntorrent.org`（12/1–12/24 24 门日历）与 `infinityhd.net`（12/1–12/25 25 天 reel）接入：季终不再每天空跑误报「未开放 / 未到时间」；同月内季次年 1–11 月保持休眠不退回「未开放」
+
+**圣诞活动窗口修正（1 项）**
+- `yu-scene.net` 圣诞日历季节窗口 12/1–24 → **12/1–31**（活动实际延至月底，此前误报「未开放」）
+
+**流水线 / 调度（4 项）**
+- 一键流水线终态修复：`TERMINAL_STATUSES` 补 `inactive`，此前礼物站写回 inactive 后中控仍空等 40s×2 误报「卡住」；UNIT3D 422「次数不足 / have enough spins」用完回执不再误判失败回退
+- 硬暂停机制：`hd-united.vn` / `0dayfiles.net` 列入 inactive 并标记 `hard: true`（用户通知恢复制）——硬暂停站退出自动扫描与专属定时器，手动单站重试不受影响；恢复时删 `pt-config.js` 对应条目即可
+- 到期任务轮询收紧：`NEXT_TS_TABS` 由 10 分钟固定轮询改为 **1 分钟**本地轮询（仅 GM 读，到期才开标签），24h 类礼物最坏白等从近 10 分钟降到 1 分钟内；触发时输出 `[NextTs] 到期自动复查` 日志
+- `torrent.desi` `/events/6` 圣诞日历已领 UI 单独展示：不再被 `statusFootnoteHtml` 吞掉（「✅ 已领 4974 魔力」与「🎰 每日免费转」并列两行）
 
 ### 11.0.35
 12/22–12/23 本地攒批的 18 项改动压缩为一个版本统一发版。站点数 82 → **86**（新增 4 站），处理器 42 → **46 类**。按主题归并：
