@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.36-blue)
+![version](https://img.shields.io/badge/version-11.0.37-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -256,6 +256,18 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.37
+12/27–12/28 本地攒批的 5 项改动压缩为一个版本统一发版。站点数 **86**、处理器 **46 类**不变（社区域名 `shadow-hd.org` 作为别名域并入既有 `shadow.vip3ra.org` 站点，不新增站点）。按主题归并：
+
+**活动季终休眠推广（2 项）**
+- 圣诞日历季终休眠批量推广至 26 个「12 月开季、12 月内结束」站点（`ANNUAL_XMAS_ENDS`，结束日 24/25 日按站点时区）：季终 `skip` + UI「🎄 圣诞日历：— 本季已结束（明年 12 月再开）」，不再显示「⏰ 未到时间 / 待领取」、不占探测预算、不重试，次年 12/1 自动恢复；跨年季（filelist / torrentleech / seedfile / alabala 等）不在此表，同站兼有常年任务（nordicbytes / peergarden / retrotoon / midnightscene / infinityhd）仅休眠日历项、保留转盘/签到/每日礼物
+- 面板去重与简洁化：`statusFootnoteHtml` 对季终状态与 `claimed`/`already`（纯奖励/复查文案，不含失败诊断信息）不再追加重复脚注，修掉「⚠️ 跳过 · 圣诞日历：本季已结束，明年 12 月再开」有的站有有的站没有，以及 nordicbytes / peergarden / trackerpmr / seedfile 等「✅ 已领」双行重复；`shadowCellHtml` 主行剥掉消息自带前缀
+
+**站点适配与修复（3 项）**
+- `filelist.io` Spin 活动下线：命中结束文案后隐藏 Spin 行与转盘入口、不计待办、不再自动开 `/spin.php` 标签；礼物行升为「✅ 已领 · N 分钟后复查」，chip 不再「💤 无活动」；后台每 12h 静默复核，活动恢复后自动重新显示
+- `shadow.vip3ra.org` / `shadow-hd.org` 双域适配：新增 `@match https://shadow-hd.org/*` 与 `SITE_ALIASES` 别名域，请求优先走当前有效登录域、419/403/405 或未登录自动故障转移并记住成功域；礼物与降临节日历遇 419/405 先回读页面确认是否已领、刷新 `_token` 重提、同源 fetch 兜底，最终失败收敛为 `skip`（不再写 `failed` 耗尽重试）
+- `seedfile.io` 礼物误报已领修复：改用服务器倒计时写入下次可领时间（滚动 24h），不再用自然日锁死整天；接入 1 分钟到期轮询自动补领，面板显示「🎁 圣诞礼物：✅ 已领 · 奖励 · N 分钟后复查 / ⏳ 未领」
 
 ### 11.0.36
 12/24–12/26 本地攒批的 8 项改动压缩为一个版本统一发版。站点数 **86**、处理器 **46 类**不变。按主题归并：
