@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PT Daily Reward Dashboard
 // @namespace    http://tampermonkey.net/
-// @version      11.0.37
+// @version      11.0.38
 // @description  多站点 PT 每日奖励控制面板；支持同站点多活动连续领取；极速后台静默领取；多特殊转盘支持；修复 seedpool 隐藏报错及误报成功；新增 polishtorrent/myfunzone/yu-scene 的 /events + 特殊玩法双分支；集成 V11 优化：防风控重试、CDN 兜底、悬浮球 Badge、后台静默、单站日志与插件化重构；torrenthaven.org 已并入 infinityhd.net，移除该旧域名；v3x.club 改用独立 API handler，签到与转盘直接请求 api.v3x.club，不再跳转 /events；CDN 资源链接加版本号绕过 jsDelivr 分支缓存；oldtoons.world 已恢复，移除维护暂停并清除遗留状态；修复用户手动打开 seedcore/czteam 首页被自动领取并关闭标签页的问题；强化多语言登录页/重定向识别，未登录站点统一归类 auth 并在扫描结束后汇总提醒；缩短探测重试退避并为领取中的站点加跨标签页忙碌锁，避免慢站点被陈旧状态清理打断；新增 shadow.vip3ra.org 每日礼物 handler，自动读取 CSRF Token 调用 /daily-gift/claim，并从响应 message 中提取奖励数量；新增 nordicbytes.org 每日转盘 handler，识别 Livewire 浮窗组件并通过 DOM 点击 Spin 按钮领取；nordicbytes 转盘改为优先调用页面内 Livewire $wire action（不受按钮可见性/弹窗状态限制），DOM 点击作为兜底；新增 peergarden.org 同款 UNIT3D 每日转盘，两站共用 unit3dspin handler 且冷却按站点隔离；Peergarden/NordicBytes 中文 UI 转盘文案识别（转动转盘/幸运转盘 1次/积分等）；修复 turkseed.com 未登录被误报探测超时；按真实 DOM 重构 retrotoon.world /attendance.php 签到：只认 input[name=claim] 提交按钮（value 含 Claim Daily Reward），以当天日历格 claimed-tag 与 Gift banner 消失判定成功，加提交标记避免回执页误报 already 或反复刷新；登录页判定先于 404 且覆盖德语 Einloggen 等多语言，未登录站不再误报 inactive/超时，inactive(404)/timeout 追加首页登录态复核；retrotoon.world 签到回归"按钮在就点、按钮没了就是已领"的简洁判据，移除当日一次性锁，改用 60 秒短冷却允许自愈重试；新增 0dayfiles.net 圣诞倒数礼物（/holidays/christmas）：自动提交 Unwrap today's gift 表单，跨 POST 回跳按点灯数/提示确认结果，UTC 日期每日一次并接入面板；借鉴 PT-depiler 架构加入统一响应诊断（CF/登录契约/HTTP 码/SSL 不兼容）和 UI 诊断码；新增每日首次打开自动执行「重置今日→扫描全部→串行领取」流水线；🎁 悬浮球可拖动并记住位置
 // @author       Whale, DeepSeek
 // @license      GPL-3.0 License
@@ -109,11 +109,11 @@
 // @match        https://trackerpmr.com/*
 // @match        https://www.trackerpmr.com/*
 // @icon         https://cdn.jsdelivr.net/gh/twitter/twemoji@master/assets/svg/1f381.svg
-// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.37
-// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.37
-// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.37
-// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.37
-// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.37
+// @resource     pt_css        https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.css?v=11.0.38
+// @resource     pt_html       https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/dashboard.tpl?v=11.0.38
+// @resource     pt_sites      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/sites.json?v=11.0.38
+// @resource     pt_inactive   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/inactive.json?v=11.0.38
+// @resource     pt_timezone   https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/timezone.json?v=11.0.38
 // @grant        GM_getResourceText
 // @grant        GM_openInTab
 // @grant        GM_setValue
@@ -125,8 +125,8 @@
 // @grant        GM_xmlhttpRequest
 // @grant        window.close
 // @grant        unsafeWindow
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.37
-// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-config.js?v=11.0.37
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-core.js?v=11.0.38
+// @require      https://cdn.jsdelivr.net/gh/linlikun/PT-Daily-Reward-Dashboard@main/dist/pt-config.js?v=11.0.38
 // @run-at       document-idle
 // @noframes
 // @connect      *
@@ -154,7 +154,7 @@ const {
     sleep, waitFor, escapeHtml, escOrDash, siteIconHtml, showToast,
     fmtAgo, fmtNext, fmtClock, remainMin, cooldownText,
     isNetError, fetchWithTimeout, gmFetch, getCsrfToken,
-    looksLikeLoginPage, looksLikeLoginResponse, classifyHtml, httpStatusToResult,
+    looksLikeLoginPage, looksLikeLoginResponse, looksLikeCloudflareChallenge, classifyHtml, httpStatusToResult,
     getResponseHeader, isCloudflareBlocked, SiteError, CFBlockedError, NeedLoginError,
     isMaintenancePage, isMaintenanceText, isMaintenanceBody, isOnLoginPageNow,
     tabRegistry, openTab, closeTab: coreCloseTab, spawnClaimTab: coreSpawnClaimTab,
@@ -735,6 +735,7 @@ const STATUS_PREFIX = 'pt_status_v60_', PROMOTED_KEY = 'pt_promoted_sites_v60',
       PUMPKIN_ATTEMPT_KEY     = 'pt_pumpkin_attempts_v1',
       COLLAPSE_KEY            = 'pt_dashboard_collapsed_v53',
       TASK_LOCK_KEY           = 'pt_task_lock_v55',
+      SCAN_PROGRESS_KEY       = 'pt_scan_progress_v1',
       DEBUG_NETLOG_KEY        = 'pt_debug_netlog',
       DEBUG_KEEP_TAB_KEY      = 'pt_debug_keep_tab',
       PROBE_MODE_KEY          = 'pt_probe_mode',
@@ -894,7 +895,15 @@ function assertNoLogin(res, html, host) {
     const cfg = { ...NO_LOGIN_ASSERT_DEFAULT, ...(SITE_NO_LOGIN_ASSERT[host] || {}) };
     const status = res && res.status;
     if (cfg.httpStatusCodes && cfg.httpStatusCodes.includes(status)) {
-        return { code: `HTTP_${status}`, message: `登录态检查失败 (HTTP ${status})` };
+        // 2026-12-29：401/403 是服务端明确拒绝认证，可单独作登录证据；
+        // 404 可能是路由变更（jme-reunit3d.de 12-29 实测已登录时误报 auth 3 次），
+        // 5xx 是网关/服务器故障与会话无关——两者必须登录内容特征同时命中才判 auth，
+        // 否则返回 null 落回后续逻辑正常归类（404→inactive、5xx→maintenance）。
+        const weak = status === 404 || status >= 500;
+        if (!weak || (html && cfg.contentPatterns && cfg.contentPatterns.some(re => re.test(html)))) {
+            return { code: `HTTP_${status}`, message: `登录态检查失败 (HTTP ${status})` };
+        }
+        return null;
     }
     const finalUrl = (res && (res.finalUrl || res.url)) || '';
     if (cfg.urlPatterns && cfg.urlPatterns.some(re => re.test(finalUrl))) {
@@ -1500,6 +1509,10 @@ function setSiteStatus(host, status, suffix) {
     if (!prev || prev.status !== finalStatus.status || (prev.message || '') !== (finalStatus.message || '')) {
         log(`[Status] ${host}${suffix ? '/' + suffix : ''} → ${finalStatus.status}${finalStatus.message ? '：' + finalStatus.message : ''}`);
     }
+    // 2026-12-29：auth 横切复核——78 处 handler 的单次响应判定（403/302→login/登录特征）
+    // 可能是 WAF/CDN 临时拦截，并非会话过期（homiehelpdesk.net 12-29 实例）。
+    // 写入 auth 后异步复核同源首页；确认会话有效 → 自动改写 failed（可自动重试）。
+    if (finalStatus.status === 'auth') scheduleAuthVerify(host, suffix);
 
     if (suffix) return;
     if (['claimed', 'already', 'available', 'notopen', 'maintenance', 'ssl'].includes(status.status)) {
@@ -1519,6 +1532,54 @@ function getSiteStatus(host, suffix) {
     const s = GM_getValue(keyFor(host, suffix), null);
     if (!s || !s.ts || !s.status) return { status: 'pending', message: '' };
     return s;
+}
+
+// ---- 2026-12-29：auth 横切复核层 ----
+// 各 handler 单次响应判 auth（401/403/302→login/登录页特征）可能是 WAF/CDN 临时拦截。
+// 统一在写入后复核同源首页：200 且无登录特征 = 会话仍在 → 自动降级为 failed（可重试）。
+// 每站 5 分钟最多复核一次；复核确认过期则保持 auth（真过期场景与旧行为一致）。
+const AUTH_VERIFY_PREFIX = 'pt_auth_verify_v1_';
+const AUTH_VERIFY_TTL = 5 * MIN;
+async function authSessionAlive(host) {
+    try {
+        const res = await robustFetch(`https://${host}/`, {
+            credentials: 'include',
+            headers: {
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Referer': `https://${host}/`,
+            },
+            timeout: 8000,
+        }, 0, 1);
+        if (loginRedirected(res) || res.status === 401 || res.status === 403) return false;
+        if (!res.ok) return false;
+        const html = await res.text();
+        if (looksLikeCloudflareChallenge(html)) return true; // 盾页不代表会话过期
+        return !looksLikeLoginHtml(html);
+    } catch (e) { return false; }
+}
+function demoteFalseAuth(host, suffix) {
+    const k = keyFor(host, suffix);
+    const cur = GM_getValue(k, null);
+    if (!cur || cur.status !== 'auth') return;
+    GM_setValue(k, {
+        status: 'failed', code: 'WAF_BLOCK',
+        message: '临时拦截（WAF/CDN），会话复核有效，稍后自动重试',
+        detail: '', ts: Date.now(), url: cur.url || '', sub: cur.sub,
+    });
+    log(`[Auth] ${host}${suffix ? '/' + suffix : ''} 复核会话有效 → auth 降级为 failed（临时拦截）`);
+    try { refreshUI(); } catch (e) {}
+}
+function scheduleAuthVerify(host, suffix) {
+    const rec = GM_getValue(AUTH_VERIFY_PREFIX + host, null);
+    if (rec && Date.now() - (rec.ts || 0) < AUTH_VERIFY_TTL) {
+        if (rec.alive) demoteFalseAuth(host, suffix); // 刚复核过会话有效：直接降级，不发请求
+        return; // 刚复核过且过期：真 auth，不再动作
+    }
+    Promise.resolve(authSessionAlive(host)).then(alive => {
+        GM_setValue(AUTH_VERIFY_PREFIX + host, { ts: Date.now(), alive });
+        log(`[Auth] ${host} auth 复核：${alive ? '会话有效 → 降级为临时拦截' : '确认会话过期'}`);
+        if (alive) demoteFalseAuth(host, suffix);
+    }).catch(() => {});
 }
 const setPumpkinStatus = (status, message) => setSiteStatus(HOST, { status, message }, 'pumpkin');
 const getPumpkinStatus = () => getSiteStatus(HOST, 'pumpkin');
@@ -1773,6 +1834,72 @@ function isTaskLocked() {
     if (!existing || !existing.ts) return false;
     if (isTaskLeaseExpired(existing)) { GM_deleteValue(TASK_LOCK_KEY); return false; }
     return true;
+}
+
+// ---- 扫描进度落盘与「僵尸扫描」自愈（2026-12-29）----
+// 故障现象（12-29 实测）：每日流水线在标签页里跑阶段 1 并发探测，若执行标签页被
+// Chrome 冻结/丢弃/关闭，标签页 JS 会整体停摆——全局超时定时器不再触发、worker 的
+// await 永不 resolve，表现为「面板一直卡在扫描中」且日志完全静默
+// （02:22:43 打印「阶段 1：并发探测 64 个站点」后 13 分钟零日志，连 205s 的
+// 「全局超时」都没打；同规模 12-28 实测 205s 正常退出）。
+// 对策：阶段 1 每完成一站就把进度落盘（同时充当心跳）；任何标签页发起扫描前检查
+// 进度戳，超过 ZOMBIE_SCAN_TTL 无进展即判定上次扫描被中断，清理残留任务锁、
+// 放开当日流水线占位，并把未探测站点优先重排 —— 断点续跑，而不是整轮作废。
+const ZOMBIE_SCAN_TTL = 6 * MIN;
+function readScanProgress() {
+    const p = GM_getValue(SCAN_PROGRESS_KEY, null);
+    return p && p.ts ? p : null;
+}
+function writeScanProgress(stage, done, total, remaining) {
+    try {
+        GM_setValue(SCAN_PROGRESS_KEY, {
+            stage,
+            done: done || 0,
+            total: total || 0,
+            remaining: Array.isArray(remaining) ? remaining : [],
+            ts: Date.now(),
+            owner: LOCK_OWNER,
+        });
+    } catch (e) { /* 进度落盘失败不影响主流程 */ }
+}
+/** 判定上次扫描是否被中断（执行标签页消失）：返回 { idle, remaining } 或 null */
+function detectZombieScan() {
+    const p = readScanProgress();
+    if (!p) return null;
+    if (p.stage === 'done') return null;
+    const idle = Date.now() - (p.ts || 0);
+    if (idle < ZOMBIE_SCAN_TTL) return null;
+    return { idle, remaining: (p.remaining || []).filter(h => SITES[h]) };
+}
+/** 清理被中断扫描留下的锁与当日流水线占位，返回待续跑站点列表 */
+function recoverZombieScan() {
+    const z = detectZombieScan();
+    if (!z) return null;
+    const lock = GM_getValue(TASK_LOCK_KEY, null);
+    if (lock && lock.ts && Date.now() - (lock.hb || lock.ts) > TASK_LOCK_TTL) GM_deleteValue(TASK_LOCK_KEY);
+    GM_deleteValue(DAILY_PIPELINE_DATE_KEY);
+    log(`[Scan] 检测到上次扫描被中断（执行标签页被关闭/冻结，已 ${Math.round(z.idle / 1000)}s 无进展），清理残留锁并续跑剩余 ${z.remaining.length} 站`);
+    writeScanProgress('recovered', 0, z.remaining.length, z.remaining);
+    return z.remaining;
+}
+/**
+ * 僵尸扫描自愈（由后台 1 分钟轮询驱动）：
+ * 执行标签页被浏览器冻结/丢弃后，阶段 1 会静默挂死、任务锁残留、当日流水线占位键
+ * 把这一轮锁死。这里在任意存活标签页上检测到僵尸后清锁清占位，
+ * 若本页可见则直接重跑当日流水线（阶段 1 会优先续跑未探测站点）。
+ */
+function checkZombieScanRecovery() {
+    const z = detectZombieScan();
+    if (!z) return;
+    const lock = GM_getValue(TASK_LOCK_KEY, null);
+    if (lock && lock.ts && Date.now() - (lock.hb || lock.ts) > TASK_LOCK_TTL) GM_deleteValue(TASK_LOCK_KEY);
+    GM_deleteValue(DAILY_PIPELINE_DATE_KEY);
+    writeScanProgress('recovered', 0, z.remaining.length, z.remaining);
+    log(`[Scan] 僵尸扫描自愈：上次扫描已 ${Math.round(z.idle / 1000)}s 无进展（执行标签页已消失），清理残留锁，剩余 ${z.remaining.length} 站待续跑`);
+    try { showToast(`♻️ 上次扫描被中断（${Math.round(z.idle / 1000)}s 无进展），已清理残留锁并续跑 ${z.remaining.length} 站`); } catch (e) {}
+    if (document.visibilityState === 'visible') {
+        setTimeout(() => { try { scheduleDailyPipeline(); } catch (e) {} }, 1500);
+    }
 }
 
 // 调度租约：同一时刻只允许一个标签页启动全局定时器/扫描/流水线。
@@ -6968,6 +7095,35 @@ async function ugDiscoverPath(host) {
     } catch (e) { return ''; }
 }
 
+/** 2026-12-29：auth 判定二次复核。单次 GET 的 302→/login、401、403 或登录页特征
+ *  可能是 WAF/CDN 临时拦截（Cloudflare 403 挑战、限流等），并非会话过期——
+ *  homiehelpdesk.net 12-29 03:34 实例：读日历页被判 auth，用户实际已登录。
+ *  复核方式：同源 GET 首页，200 且无登录特征 = 会话仍在 → 按临时拦截处理
+ *  （返回 error → failed 可自动重试），不再误报「需要登录」卡死 NEED_LOGIN。 */
+async function ugSessionAlive(host) {
+    try {
+        const res = await robustFetch(`https://${host}/`, {
+            credentials: 'include',
+            headers: {
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Referer': `https://${host}/`,
+            },
+        }, 0, 1);
+        if (loginRedirected(res) || res.status === 401 || res.status === 403) return false;
+        if (!res.ok) return false;
+        const html = await res.text();
+        if (looksLikeCloudflareChallenge(html)) return true; // 盾页不代表会话过期
+        return !looksLikeLoginHtml(html);
+    } catch (e) { return false; }
+}
+/** 返回 true = 确认会话过期；false = 复核会话有效（临时拦截） */
+async function ugAuthCheck(host, reason) {
+    log(`[UGift] ${host} auth 疑似触发（${reason}），复核会话中`);
+    const dead = !(await ugSessionAlive(host));
+    log(`[UGift] ${host} 首页复核${dead ? '确认会话过期' : '会话有效 → 按临时拦截处理'}`);
+    return dead;
+}
+
 async function ugReadGiftPage(host) {
     let path = GM_getValue(UG_DYNAMIC_PATH_KEY(host), '') || UG_GIFT_PATHS[host];
     let res = await robustFetch(`https://${host}${path}`, {
@@ -6990,11 +7146,20 @@ async function ugReadGiftPage(host) {
             }, 0, 1);
         }
     }
-    if (loginRedirected(res) || res.status === 401 || res.status === 403) return { auth: true };
+    if (loginRedirected(res) || res.status === 401 || res.status === 403) {
+        const reason = loginRedirected(res)
+            ? `重定向到登录页 (${(res.finalUrl || res.url || '?').slice(0, 80)})`
+            : `HTTP ${res.status}`;
+        if (await ugAuthCheck(host, reason)) return { auth: true };
+        return { error: `日历页被临时拦截（${reason}），会话复核有效` };
+    }
     if (res.status >= 500) return { maintenance: true, status: res.status };
     if (!res.ok) return { error: `日历页读取失败 (HTTP ${res.status})` };
     const html = await res.text();
-    if (looksLikeLoginHtml(html)) return { auth: true };
+    if (looksLikeLoginHtml(html)) {
+        if (await ugAuthCheck(host, '页面含登录表单特征')) return { auth: true };
+        return { error: '日历页返回登录特征但会话复核有效（可能临时拦截）' };
+    }
     const parsed = ugParseGiftPage(html, host);
     // 固定/缓存路径打开但不是活动日历页（found=false）：尝试动态发现
     if (!parsed.found && !GM_getValue(UG_DYNAMIC_PATH_KEY(host), '')) {
@@ -7090,7 +7255,10 @@ async function ugGiftClaim(host = HOST) {
             }
             return { status: 'failed', message: '领取失败 (HTTP 405，回读未确认已领)' };
         }
-        if (loginRedirected(res) || res.status === 401 || res.status === 403) return authResult('会话已过期，需要重新登录');
+        if (loginRedirected(res) || res.status === 401 || res.status === 403) {
+            if (await ugAuthCheck(host, `提交回执 HTTP ${res.status}`)) return authResult('会话已过期，需要重新登录');
+            return { status: 'failed', message: `提交被临时拦截 (HTTP ${res.status})，会话复核有效，稍后重试` };
+        }
         if (res.status >= 500) return { status: 'maintenance', message: `服务器错误 (HTTP ${res.status})` };
         if (!res.ok) return { status: 'failed', message: `领取失败 (HTTP ${res.status})` };
 
@@ -10139,6 +10307,10 @@ async function probeAllSitesParallel(hosts, concurrency = 6) {
     let idx = 0, done = 0;
     const total = hosts.length;
     const FORCE_REPROBE = new Set(['filelist.io', 'dirtybytes.net', '0dayfiles.net']);
+    // 2026-12-29：进度落盘（兼心跳）。执行标签页被浏览器冻结/丢弃时，标签页内一切
+    // JS 都会停摆，这里写下的最后一个时间戳就是判定「扫描被中断」的依据。
+    const pending = new Set(hosts);
+    writeScanProgress('probe', 0, total, Array.from(pending));
 
     // 新增：超时标志位
     let globalTimeout = false;
@@ -10171,6 +10343,8 @@ async function probeAllSitesParallel(hosts, concurrency = 6) {
                 results[host] = probeErrorToStatus(e, host);
             }
             done++;
+            pending.delete(host);
+            writeScanProgress('probe', done, total, Array.from(pending));
             updateScanProgress(done, total, host);
             await sleep(150 + Math.random() * 250);
         }
@@ -10179,17 +10353,30 @@ async function probeAllSitesParallel(hosts, concurrency = 6) {
     // 按站点数放宽：旧上限 150s 对 77 站不够（日志 43/77 就被截断，队尾降级站全漏探）。
     // 每站给 3.2s × 并发余量，77 站约 246s；慢站另有单站 45s 预算，整体上限 300s。
     const budgetMs = Math.min(300000, Math.max(120000, total * 3200));
+    log(`[Scan] 阶段 1 预算 ${Math.round(budgetMs / 1000)}s（${total} 站，超时后 ${Math.round((total - done) / total * 100)}% 视为未探测）`);
     const timer = setTimeout(() => {
         globalTimeout = true;
         log(`[Scan] 阶段 1 全局超时 ${Math.round(budgetMs / 1000)}s（已完成 ${done}/${total}），进入下一阶段`);
     }, budgetMs);
 
-    await Promise.all(Array.from({ length: concurrency }, worker));
+    // 2026-12-29：硬超时放行。旧版 await Promise.all(workers) 必须等所有 worker 收尾，
+    // 一旦个别 worker 的请求永不回调（GM_xhr 丢失 onload/onerror），整轮阶段 1 永久挂起。
+    // 现在预算 + 宽限（15s）后直接放行，挂起的 worker 被丢弃（其结果自然不会写状态）。
+    const allWorkers = Promise.all(Array.from({ length: concurrency }, worker));
+    let hardCut = false;
+    await Promise.race([
+        allWorkers,
+        new Promise(resolve => setTimeout(() => { hardCut = true; resolve(); }, budgetMs + 15000)),
+    ]);
+    if (hardCut) {
+        log(`[Scan] 阶段 1 硬超时放行（预算 ${Math.round(budgetMs / 1000)}s + 15s），已放弃 ${total - done} 个未回写站点`);
+    }
     clearTimeout(timer);
     // 全局超时被截断的站点补状态，避免"没有结果"被当成已处理
     for (const h of hosts) {
         if (!results[h]) results[h] = { status: STATUS.TIMEOUT, code: 'NET_TIMEOUT', message: '扫描整体超时，本站未探测' };
     }
+    writeScanProgress('probe-done', done, total, Array.from(pending));
     return results;
 }
 
@@ -12523,6 +12710,8 @@ function startSpinTimers() {
         _timers.spin = setInterval(() => {
             NEXT_TS_TABS.forEach(checkNextTsTab);
             checkFilelistSpinRecovery();
+            // 2026-12-29：僵尸扫描自愈（执行标签页被冻结/丢弃后，阶段 1 会静默挂死）
+            try { checkZombieScanRecovery(); } catch (e) {}
             try { refreshUI(); } catch (e) {}
         }, NEXT_TS_POLL_TICK);
     }
@@ -12663,9 +12852,19 @@ async function startAutoScan(isAuto = false) {
     const xmasEndedTargets = scanTargets.filter(h =>
         ANNUAL_XMAS_ENDS[h] && !XMAS_ENDED_KEEP_MAIN.has(h) && annualXmasEnded(h));
     for (const h of xmasEndedTargets) setSiteStatus(h, { status: 'skip', message: XMAS_ENDED_MSG });
-    const allTargets = scanTargets.filter(h => !xmasEndedTargets.includes(h)).slice(0, AUTO_SCAN_CFG.maxPerRun);
-    if (!allTargets.length) { GM_setValue(AUTO_SCAN_TIME_KEY, Date.now()); renderStats(); return; }
-    if (!tryAcquireTaskLock('autoScan')) {
+    let allTargets = scanTargets.filter(h => !xmasEndedTargets.includes(h)).slice(0, AUTO_SCAN_CFG.maxPerRun);
+    // 2026-12-29：续跑上次被中断的扫描（执行标签页被 Chrome 冻结/丢弃/关闭）。
+    // recoverZombieScan() 同时清理残留任务锁、放开当日流水线占位键，
+    // 使「每日流水线」的当天占位不会把这一轮卡死在阶段 1。
+    const zombieHosts = recoverZombieScan() || [];
+    if (zombieHosts.length) {
+        const front = zombieHosts.filter(h => allTargets.includes(h));
+        if (front.length) {
+            allTargets = [...front, ...allTargets.filter(h => !front.includes(h))];
+            log(`[Scan] 续跑优先队列（${front.length} 站）：${front.join('、')}`);
+        }
+    }
+    if (!allTargets.length) { GM_setValue(AUTO_SCAN_TIME_KEY, Date.now()); renderStats(); return; }    if (!tryAcquireTaskLock('autoScan')) {
         showToast('⏳ 其它标签页任务运行中，请稍后再试');
         return;
     }
@@ -12767,6 +12966,8 @@ async function startAutoScan(isAuto = false) {
         toggleButtons(false);
         refreshUI();
         GM_setValue(AUTO_SCAN_TIME_KEY, Date.now());
+        // 2026-12-29：标记本轮扫描正常结束（未写 'done' 时会被其它标签页判定为僵尸扫描）
+        writeScanProgress('done', 0, 0, []);
     }
 }
 

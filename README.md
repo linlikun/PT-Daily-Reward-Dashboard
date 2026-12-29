@@ -2,7 +2,7 @@
 
 > 多站点 PT 每日奖励控制面板 —— 一个 Tampermonkey 用户脚本，把几十个 PT 站的每日签到、转盘、活动礼物收进同一个面板里批量领取。
 
-![version](https://img.shields.io/badge/version-11.0.37-blue)
+![version](https://img.shields.io/badge/version-11.0.38-blue)
 ![license](https://img.shields.io/badge/license-GPL--3.0-green)
 ![platform](https://img.shields.io/badge/platform-Tampermonkey-orange)
 
@@ -256,6 +256,16 @@ const SITE_PAUSED = {
 菜单里的「🌐 切换网络日志 hook」会把站点自身请求也记进来，排查完记得关掉，否则日志会被站点自身的轮询刷满。
 
 ## 更新日志
+
+### 11.0.38
+12/29 本地攒批的 3 项改动压缩为一个版本统一发版。站点数 **86**、处理器 **46 类**不变，仅主脚本改动。按主题归并：
+
+**流水线抗卡死与自愈（1 项）**
+- 阶段 1 并发探测加硬超时放行（`probeAllSitesParallel` 用 `Promise.race([allWorkers, 预算+15s])`），个别 worker 永不回调不再拖死整轮，挂起站补 `timeout`；新增 `pt_scan_progress_v1` 进度落盘（每完成一站写 `stage/done/total/remaining/ts`，兼心跳）与预算日志；`detectZombieScan()` / `recoverZombieScan()` 仅用 `Date.now()` 判定 6 分钟无进展，挂到后台 1 分钟轮询自愈，清理残留任务锁与当日流水线占位、可见页自动重跑，并把 `remaining` 未探测站优先重排续跑（已探测站由 TTL_RECHECK 跳过，不重复请求）。修复 12-29 02:22 执行标签页停摆后「当天不再自动重跑 + 手动扫描报已有任务在运行」的连带损害
+
+**「需要登录」误报治理（2 项）**
+- `homiehelpdesk.net` / `lumimarr.me` 共用 UG 通道：读日历页与提交回执触发 401/403/redirect 或登录特征时，先经 `ugSessionAlive()` 同源首页复核（Cloudflare 盾页不算会话过期），会话有效改判 `failed` 临时拦截并带诊断日志、可由自动重试恢复，不再 sticky `auth`
+- 全站横切复核：`assertNoLogin` 弱证据分级（401/403 保持强证据；404/5xx 必须同时命中登录内容特征，修 `jme-reunit3d.de` HTTP 404 误报）；`setSiteStatus` 新增统一 auth 复核层，所有 handler 写入 `auth` 后异步同源复核，会话有效自动降级为 `failed/WAF_BLOCK（临时拦截，稍后自动重试）` 并刷新面板，5 分钟缓存避免重复请求
 
 ### 11.0.37
 12/27–12/28 本地攒批的 5 项改动压缩为一个版本统一发版。站点数 **86**、处理器 **46 类**不变（社区域名 `shadow-hd.org` 作为别名域并入既有 `shadow.vip3ra.org` 站点，不新增站点）。按主题归并：
